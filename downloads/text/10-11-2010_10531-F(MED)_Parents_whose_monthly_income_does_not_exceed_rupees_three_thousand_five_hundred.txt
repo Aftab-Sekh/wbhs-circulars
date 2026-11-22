@@ -1,0 +1,7 @@
+============================================================
+Memo Number: 10531-F(MED)
+Date:        10 November 2010 (10-11-2010)
+Subject:     Parents whose monthly income does not exceed rupees three thousand five hundred
+Parse Error: bad XRef entry
+============================================================
+[Document could not be parsed with pdf-parse - Marked for OCR investigation]

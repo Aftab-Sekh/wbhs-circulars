@@ -1,0 +1,109 @@
+============================================================
+Memo / Circular Number: 74(7500)-F(MED)WB
+Date:                   9 June 2021 (09-06-2021)
+Subject:                Attention to all Head of Offices
+Original Filename:      74(7500)-F(MED)WB.pdf
+Page Count:             22
+Is Scanned / Needs OCR: NO (searchable digital text)
+Extracted At:           2026-11-20T20:17:25.281Z
+============================================================
+
+Payment Head of AccountMappingand Updationin WBHS Portal
+PaymentHeadofAccountMappingandUpdationwasavailableattheloginofHeadofOffice(HoO)orApproverof
+UserAdministrationundermenu“UpdateHeadofAccount(EMP)”.Itwillnowbeavailableinthesamelogin
+undermenu“HeadofAccount(EMP)”withsubmenu“MappingHeadofAccount”and“UpdateHeadof
+Account”.
+Previously,HoOorApproverofUserAdministrationhastofirstselecttheDDOCode.OnselectionofDDOCode,
+theuntaggedApplicationIDofallEmployeesofthatDDOCodeappearintheListofValue(LoV).Afterselectionof
+theApplicationIdthedetailsofthatEmployeeisshownandthespacetofillupthePaymentHeadofAccount.
+Therewere10textcellvisibleforPaymentHeadofAccountincorporation.SomeOfficeswerealreadyfilledupas
+perdetailsoftheirAdministrativeDepartment.HoOorApproverofUserAdministrationrequiredtofillall10text
+cellforeachandeveryemployeeindividuallyandthenclickontheSavebuttontotag.
+ButnowtheprocessoftaggingorupdatingPaymentHeadofAccountischangedcompletely.Firsttheuserhasto
+selecttheDDOCode.Afterselection,theuntaggedemployeelistwillbeshownintableformatbelowandthelist
+ofPaymentHeadofAccountfortheparticularDDOCodewillbeappearedintheLoV.Theuserhastoselectthe
+PaymentHeadofAccountfromtheLoVandtickagainstthenameappropriateemployees,whoarerequiredtobe
+taggedwiththeselectedPaymentHeadofAccountandfinallyclickontheSavebuttonforfinaltagging.Morethan
+oneemployeecanbetaggedbyselectingaparticularPaymentHeadofAccount.
+Searchingoptionshallalsoavailableinbothsubmenu.Theusercansearchemployeebyhis/herName,Application
+ID,HRMSID,GroupandDesignation.
+
+NEXT
+
+Mapping of Payment Head of Account
+Updationof Payment Head of Account
+NEXTPREVIOUS
+
+NEXTPREVIOUS
+
+NEXTPREVIOUS
+Head of Office (HoO) Login
+Click here for Head of Account Mapping
+
+NEXTPREVIOUS
+Click here to select the DDO code from list
+
+Click here to select the Head of Account from list
+Selected DDO code from list
+NEXTPREVIOUS
+
+Selected DDO code from list
+Selected Head of Account from list
+Select an option to Search the required data
+Showing list of employees under selected DDO code which are not Mapped with
+Head of Account
+NEXTPREVIOUS
+
+Showing list of employees under selected DDO code which are not Mapped with
+Head of Account
+Select employee/employees for Mapping Head of Account
+2
+1
+Click here to Save 
+NEXTPREVIOUS
+NEXTPREVIOUS
+
+Confirmation Message Window
+Click here to Close Message Window
+NEXTPREVIOUS
+
+Showing list of employees under selected DDO code which are not Mapped with Head of Account
+NEXTPREVIOUS
+
+NEXTPREVIOUS
+
+NEXTPREVIOUS
+Click here for Update Head of Account
+Head of Office (HoO) Login
+
+Click here to select the DDO code from list
+NEXTPREVIOUS
+
+Click here to select the Existing Head of Account from list
+Selected DDO code from list
+NEXTPREVIOUS
+
+Click here to select the Existing Head of Account from list
+Selected DDO code from list
+Click here to select the New Head of Account from list
+NEXTPREVIOUS
+
+Click here to select the Existing Head of Account from list
+Selected DDO code from list
+Click here to select the New 
+Head of Account from list
+Select an option to Search the required data
+Showing list of employees under selected DDO code which are mapped with 
+selected Existing Head of Account
+Select employee/employees for Update Head of Account
+NEXTPREVIOUS
+
+Confirmation Message Window
+Click here to Close Message Window
+NEXTPREVIOUS
+
+Showing list of employees under selected DDO code which are mapped with selected Existing Head of Account
+NEXTPREVIOUS
+
+HOME
+PREVIOUS

@@ -1,0 +1,71 @@
+name: WBHS Circulars Auto-Sync & Cloud Deploy
+
+on:
+  schedule:
+    # Run automatically every 6 hours (00:00, 06:00, 12:00, 18:00 UTC)
+    - cron: '0 0,6,12,18 * * *'
+  workflow_dispatch: # Button in GitHub to manually trigger sync anytime
+
+# Grant GITHUB_TOKEN permissions to push commits and deploy to GitHub Pages
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: 'pages'
+  cancel-in-progress: false
+
+jobs:
+  sync-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 📥 Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: ⚙️ Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: 📦 Install Dependencies
+        run: npm ci || npm install
+
+      - name: 🌐 Install Playwright Chromium with OS Dependencies
+        run: npx playwright install --with-deps chromium
+
+      - name: 🚀 Run WBHS Portal Sync
+        run: npm run sync
+
+      - name: 💾 Commit & Push New Circulars to GitHub
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add data/ downloads/
+          if git diff --staged --quiet; then
+            echo "No new circulars found on portal. Archive is up-to-date."
+          else
+            git commit -m "Auto-sync: update circulars archive [skip ci]"
+            git push
+          fi
+
+      - name: 📁 Prepare Web Reader for Cloud Hosting
+        run: |
+          mkdir -p site
+          cp -r public/* site/
+          cp -r data site/
+          cp -r downloads site/
+
+      - name: 🔧 Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: 📤 Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: 'site'
+
+      - name: 🚀 Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

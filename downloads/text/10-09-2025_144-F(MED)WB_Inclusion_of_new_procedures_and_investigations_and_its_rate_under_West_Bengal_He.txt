@@ -1,0 +1,44 @@
+============================================================
+GOVERNMENT OF WEST BENGAL - HEALTH SCHEME ORDER (OCR PARSED)
+============================================================
+MEMO NUMBER:    144-F(MED)WB
+DATE:           10 September 2025
+SUBJECT:        Inclusion of new procedures and investigations and its rate under West Bengal Health Scheme for Tata Medical Center Rajarhat
+OCR PARSED AT:  2026-11-21T17:11:01.524Z
+============================================================
+
+= 10-09-2025 _144-F(MED)WB Inclusion of new proce... 1 /2 - 100% + 8 Tr i 8 i
+Government of West Bengal
+Medical Cell, Finance Department
+2#4 Floor, Khadya Bhavan,
+11A, Mirza Ghalib Street, Kolkata-700087
+No.:- 144-F(MED)WB/FIN/29011/307/2020 Dated: 10.09.2025
+NOTIFICATION
+1
+Tata Medical Centre (IMC), Rajarhat a uni-speciality Cancer Hospital has
+ntroduced sixty one (61) new services| tests/ procedures and communicated the same to
+Finance Department, Govt. of West Bengal in terms of Clause 2.4 of Memorandum of
+Agreement (MoA) with a request to adopt them for providing medical treatment to the
+beneficiaries under West Bengal Health Scheme
+Accordingly, after careful consideration, the Governor is pleased to codify and
+fix the maximum admissible rate of the new services/tests/procedures under WBHS
+in the following manner: -
+WBHS
+SL. | Services/tests/ procedures Name Department WEBHS | Rate
+5 Code Rey
+{| HDR TRACK TEST _ DIAGNOSTICS | 06009789 | 66,000/-
+2__| OPD CONSULTATION oPD 06010011 | 250/
+3 | LINOGRAM IMAGING 06011452 | 3,000/-
+4__| LINE REPOSITIONING IMAGING 06011453 | 3,000/-
+5 | VERTEBROPLASTY IMAGING 06011454 | 15,0007
+6 | LYMPHATIC EMBOLIZATION IMAGING 06011455 | 15,000/
+7 | LYMPHANGIPOGRAM IMAGING 06011456 | 10,000/—|
+8 | IVC FILTER PLACEMENT IMAGING 06011457 | 15,000/~_|
+9 [IVC FILTER REMOVAL _ IMAGING 06011458 | 15,000/~ |
+10_| PERICARDIOCENTESIS IMAGING | 06011459 | 5,000/-
+11_| CATHETER REPLACEMEN IMAGING 06011460 | 5.000/- |
+12_| CHEMOPORT REMOVAL IMAGING 06011461 | 3,000,
+13 | PEG TUBE PLACEMENT IMAGING 06011462 | 10,000/—|
+14 | INDWELLING CATHERTER IMAGING 06011463 | 10,000/
+| PLACEMENT (PLEUREX) _ | | |
+15 | CT UPPER EXTREMEITY IMAGING 06011464 | 6,500/- |

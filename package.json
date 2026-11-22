@@ -1,0 +1,45 @@
+{
+  "name": "wbhs-pdf-scraper",
+  "version": "1.0.0",
+  "description": "Production-ready automated scraper, downloader, and searchable indexer for West Bengal Health Scheme circulars and memos",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "tsx src/index.ts",
+    "web": "tsx src/index.ts --web",
+    "export-site": "tsx src/export-site.ts",
+    "extract-facts": "tsx src/comparison.ts",
+    "check": "tsx src/index.ts --check",
+    "lookup": "tsx src/index.ts --check",
+    "sync": "tsx src/index.ts --sync",
+    "watch": "tsx src/index.ts --watch",
+    "ocr": "tsx src/batch-ocr.ts",
+    "stats": "tsx src/index.ts --stats"
+  },
+  "keywords": [
+    "scraper",
+    "downloader",
+    "pdf-extractor",
+    "wbhs",
+    "healthscheme",
+    "typescript"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "axios": "^1.7.9",
+    "cheerio": "^1.0.0",
+    "node-cron": "^3.0.3",
+    "pdf-lib": "^1.17.1",
+    "pdf-parse": "^1.1.1",
+    "playwright": "^1.49.1",
+    "tesseract.js": "^7.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/node-cron": "^3.0.11",
+    "@types/pdf-parse": "^1.1.4",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

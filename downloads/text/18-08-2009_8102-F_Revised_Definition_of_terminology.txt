@@ -1,0 +1,7 @@
+============================================================
+Memo Number: 8102-F
+Date:        18 August 2009 (18-08-2009)
+Subject:     Revised Definition of terminology
+Parse Error: bad XRef entry
+============================================================
+[Document could not be parsed with pdf-parse - Marked for OCR investigation]

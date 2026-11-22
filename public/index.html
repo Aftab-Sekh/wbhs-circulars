@@ -1,0 +1,2957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WBHS Circulars & Memo Reader (2008 - Present)</title>
+  <style>
+    :root {
+      --bg-primary: #0f172a;
+      --bg-secondary: #1e293b;
+      --bg-tertiary: #334155;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border-color: #334155;
+      --card-bg: #1e293b;
+      --card-hover: #273549;
+      --card-selected: #1e3a5f;
+      --badge-scanned: #f59e0b;
+      --badge-digital: #10b981;
+      --badge-memo: #6366f1;
+      --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -2px rgba(0, 0, 0, 0.2);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Header */
+    header {
+      background-color: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-color);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      color: white;
+      font-size: 18px;
+      box-shadow: 0 2px 8px rgba(56, 189, 248, 0.4);
+    }
+
+    .brand-text h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+    }
+
+    .brand-text p {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .stat-pill {
+      background-color: var(--bg-tertiary);
+      padding: 6px 12px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stat-pill strong {
+      color: var(--text-main);
+    }
+
+    .btn-sync {
+      background-color: var(--accent);
+      color: #0f172a;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-sync:hover {
+      background-color: var(--accent-hover);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.5);
+    }
+
+    .btn-sync:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    /* Live Sync Progression Banner */
+    .progression-banner {
+      background: linear-gradient(90deg, #1e3a5f, #0f2744);
+      border-bottom: 1px solid var(--accent);
+      padding: 10px 24px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-main);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    .progression-banner.active {
+      display: flex;
+    }
+
+    .progression-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .progression-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .progression-percent {
+      font-weight: 700;
+      color: #38bdf8;
+    }
+
+    .progression-bar-bg {
+      width: 100%;
+      height: 6px;
+      background-color: rgba(255, 255, 255, 0.1);
+      border-radius: 9999px;
+      overflow: hidden;
+    }
+
+    .progression-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0284c7, #38bdf8);
+      border-radius: 9999px;
+      transition: width 0.3s ease;
+    }
+
+    .progression-item-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Main Container Split View */
+    .app-container {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* Sidebar / List View */
+    .sidebar {
+      width: 450px;
+      min-width: 330px;
+      max-width: 550px;
+      background-color: var(--bg-secondary);
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .sidebar-controls {
+      padding: 14px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .search-box {
+      position: relative;
+    }
+
+    .search-input {
+      width: 100%;
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 9px 12px 9px 36px;
+      color: var(--text-main);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .filter-chips {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+    }
+
+    .chip {
+      background: none;
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .chip.active, .chip:hover {
+      background-color: var(--bg-tertiary);
+      color: var(--text-main);
+      border-color: var(--accent);
+    }
+
+    .list-header-info {
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 6px 14px;
+      display: flex;
+      justify-content: space-between;
+      background-color: rgba(0, 0, 0, 0.1);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .circular-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Circular Item Card */
+    .circular-card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .circular-card:hover {
+      background-color: var(--card-hover);
+      border-color: #475569;
+      transform: translateY(-1px);
+    }
+
+    .circular-card.active {
+      background-color: var(--card-selected);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .date-badge {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .date-sub {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: normal;
+    }
+
+    .memo-badge {
+      background-color: rgba(99, 102, 241, 0.2);
+      color: #a5b4fc;
+      border: 1px solid rgba(99, 102, 241, 0.3);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-main);
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .card-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .status-badges {
+      display: flex;
+      gap: 6px;
+    }
+
+    .badge-tag {
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .badge-tag.digital {
+      background-color: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .badge-tag.scanned {
+      background-color: rgba(245, 158, 11, 0.15);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+
+    .read-now-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 11px;
+    }
+
+    /* Main Reader View */
+    .reader-view {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-primary);
+      overflow: hidden;
+    }
+
+    .reader-toolbar {
+      background-color: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-color);
+      padding: 10px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .reader-meta {
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .reader-memo-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 2px;
+    }
+
+    .reader-memo-no {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .reader-date {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .reader-subject {
+      font-size: 13px;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .reader-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .tab-toggle {
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      display: flex;
+      padding: 2px;
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background-color: var(--bg-tertiary);
+      color: var(--text-main);
+    }
+
+    .btn-icon {
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+
+    .btn-icon:hover {
+      background-color: var(--bg-tertiary);
+      border-color: var(--accent);
+    }
+
+    /* Content Area */
+    .reader-content {
+      flex: 1;
+      position: relative;
+      background-color: #1e1e1e;
+      overflow: hidden;
+    }
+
+    .pdf-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+      background-color: #2b2b2b;
+    }
+
+    .text-view-container {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      overflow-y: auto;
+      padding: 30px;
+      background-color: var(--bg-primary);
+      color: #e2e8f0;
+      display: none;
+    }
+
+    .text-view-container.active {
+      display: block;
+    }
+
+    .info-container {
+      max-width: 880px;
+      margin: 0 auto 40px auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .info-header-card {
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.95));
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 20px 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .info-cat-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .info-header-title {
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1.4;
+      color: var(--text-main);
+      margin-bottom: 14px;
+    }
+
+    .info-meta-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .meta-chip {
+      background-color: var(--bg-tertiary);
+      padding: 5px 12px;
+      border-radius: 6px;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .meta-chip strong {
+      color: var(--text-main);
+    }
+
+    .info-block {
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 20px 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .info-block-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 8px;
+    }
+
+    .directive-list, .guideline-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-left: 0;
+    }
+
+    .directive-item, .guideline-item {
+      position: relative;
+      padding-left: 26px;
+      font-size: 13px;
+      line-height: 1.6;
+      color: #e2e8f0;
+    }
+
+    .directive-item::before {
+      content: "⚖️";
+      position: absolute;
+      left: 0;
+      top: 2px;
+      font-size: 13px;
+    }
+
+    .guideline-item::before {
+      content: "👉";
+      position: absolute;
+      left: 0;
+      top: 2px;
+      font-size: 13px;
+    }
+
+    .info-key-value-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .kv-card {
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 10px 14px;
+    }
+
+    .kv-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .kv-value {
+      font-size: 13px;
+      color: var(--text-main);
+      font-weight: 500;
+    }
+
+    .raw-text-accordion {
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .raw-text-accordion summary {
+      padding: 12px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+      background-color: rgba(255, 255, 255, 0.02);
+      transition: background-color 0.15s ease;
+    }
+
+    .raw-text-accordion summary:hover {
+      background-color: rgba(255, 255, 255, 0.05);
+      color: var(--text-main);
+    }
+
+    .clean-text-body {
+      padding: 16px 20px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      color: #94a3b8;
+      max-height: 400px;
+      overflow-y: auto;
+      border-top: 1px solid var(--border-color);
+      background-color: #0b1120;
+    }
+
+    .scanned-info-banner {
+      background-color: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      border-radius: 8px;
+      padding: 16px 20px;
+      color: #fbbf24;
+      font-size: 13px;
+      line-height: 1.5;
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .btn-run-ocr {
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      color: #0f172a;
+      border: none;
+      padding: 9px 18px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 10px rgba(56, 189, 248, 0.35);
+      transition: all 0.15s ease;
+      margin-top: 10px;
+    }
+
+    .btn-run-ocr:hover {
+      background: linear-gradient(135deg, #0369a1, #0ea5e9);
+      color: white;
+      transform: translateY(-1px);
+    }
+
+    .btn-copy-summary {
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-copy-summary:hover {
+      background-color: var(--bg-tertiary);
+      border-color: var(--accent);
+    }
+
+    /* Empty State */
+    .empty-state {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 40px;
+    }
+
+    .empty-state-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+      color: var(--border-color);
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--accent);
+      color: var(--text-main);
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 13px;
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 100;
+    }
+
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    /* Spinner */
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(0, 0, 0, 0.2);
+      border-top-color: currentColor;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Mobile Info Button */
+    .btn-mobile-info {
+      background-color: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .btn-mobile-info:hover {
+      background-color: #0284c7;
+      color: white;
+      border-color: #38bdf8;
+    }
+
+    /* Mobile Back Button */
+    .btn-back-mobile {
+      display: none;
+      background-color: var(--bg-primary);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .btn-back-mobile:hover {
+      background-color: var(--accent);
+      color: #0f172a;
+    }
+
+    /* Mobile Modal */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+    .modal-overlay.active {
+      display: flex;
+    }
+    .modal-card {
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      max-width: 440px;
+      width: 100%;
+      padding: 24px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+    }
+    .modal-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .modal-top h3 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .modal-close {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 22px;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .modal-step {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      line-height: 1.5;
+    }
+    .qr-wrapper {
+      background-color: white;
+      padding: 12px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 14px auto;
+      width: fit-content;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+    }
+    .qr-wrapper img {
+      display: block;
+      border-radius: 4px;
+    }
+    .url-copy-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .url-display {
+      flex: 1;
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-family: monospace;
+      font-size: 13px;
+      color: var(--accent);
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .btn-copy {
+      background-color: var(--accent);
+      color: #0f172a;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-copy:hover {
+      background-color: var(--accent-hover);
+    }
+
+    /* Prescription Lookup & Facts UI */
+    .btn-prescription-lookup {
+      background: linear-gradient(135deg, #10b981, #059669);
+      border: 1px solid #34d399;
+      color: white;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3);
+      transition: all 0.15s ease;
+    }
+    .btn-prescription-lookup:hover {
+      background: linear-gradient(135deg, #059669, #047857);
+      transform: translateY(-1px);
+    }
+    .facts-view-container {
+      display: none;
+      flex: 1;
+      overflow-y: auto;
+      background-color: var(--bg-primary);
+      padding: 24px;
+    }
+    .facts-view-container.active {
+      display: block;
+    }
+    .facts-card {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .facts-banner {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(14, 165, 233, 0.08));
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      border-radius: 10px;
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .facts-banner-title h2 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #34d399;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .facts-banner-title p {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+    .btn-copy-facts {
+      background-color: #10b981;
+      color: #064e3b;
+      border: none;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .btn-copy-facts:hover {
+      background-color: #34d399;
+    }
+    .facts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+    }
+    .fact-section {
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .fact-section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-color);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .facts-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .facts-table th {
+      background-color: var(--bg-tertiary);
+      color: var(--text-muted);
+      text-align: left;
+      padding: 8px 10px;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .facts-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-color);
+      color: var(--text-main);
+      vertical-align: middle;
+    }
+    .facts-table tr:last-child td {
+      border-bottom: none;
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .status-badge.empaneled {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+      border: 1px solid rgba(52, 211, 153, 0.4);
+    }
+    .status-badge.renewed {
+      background: rgba(56, 189, 248, 0.2);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+    .status-badge.de-empaneled, .status-badge.suspended {
+      background: rgba(239, 68, 68, 0.2);
+      color: #f87171;
+      border: 1px solid rgba(248, 113, 113, 0.4);
+    }
+    .status-badge.mentioned {
+      background: rgba(148, 163, 184, 0.2);
+      color: #94a3b8;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+    }
+    .fact-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      padding: 4px 8px;
+      border-radius: 5px;
+      font-size: 12px;
+      color: var(--text-main);
+      margin: 2px 4px 2px 0;
+    }
+    .fact-tag-type {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--bg-tertiary);
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+    .condition-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 1.5;
+      padding: 6px 0;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
+    }
+    .condition-item:last-child {
+      border-bottom: none;
+    }
+    .condition-bullet {
+      color: #fbbf24;
+      font-size: 14px;
+      line-height: 1;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .lookup-modal-card {
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      max-width: 860px;
+      width: 100%;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 25px 30px -5px rgba(0, 0, 0, 0.6);
+      overflow: hidden;
+    }
+    .lookup-modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .lookup-modal-header h3 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #34d399;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .lookup-modal-body {
+      padding: 16px 20px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .lookup-search-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .lookup-search-input-wrap input {
+      width: 100%;
+      background-color: var(--bg-primary);
+      border: 2px solid var(--accent);
+      border-radius: 8px;
+      padding: 10px 14px 10px 38px;
+      font-size: 14px;
+      color: var(--text-main);
+      outline: none;
+    }
+    .lookup-search-icon {
+      position: absolute;
+      left: 12px;
+      color: var(--accent);
+      font-size: 16px;
+    }
+    .lookup-example-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .lookup-pill {
+      background-color: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      padding: 3px 8px;
+      border-radius: 9999px;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .lookup-pill:hover {
+      background-color: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+    .lookup-match-card {
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .lookup-match-card:hover {
+      border-color: var(--accent);
+      background-color: rgba(56, 189, 248, 0.03);
+    }
+    .lookup-match-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .lookup-line-snippet {
+      background-color: rgba(15, 23, 42, 0.9);
+      border-left: 3px solid #34d399;
+      padding: 6px 10px;
+      font-family: monospace;
+      font-size: 11px;
+      color: #e2e8f0;
+      border-radius: 0 4px 4px 0;
+      margin-top: 4px;
+    }
+
+    /* Mobile Responsive Layout (Phones & Small Tablets) */
+    @media (max-width: 768px) {
+      header {
+        padding: 10px 14px;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+      .brand-text h1 {
+        font-size: 14px;
+      }
+      .brand-text p {
+        font-size: 11px;
+      }
+      .header-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        justify-content: space-between;
+      }
+      .stat-pill {
+        display: none;
+      }
+      .app-container {
+        position: relative;
+        flex: 1;
+        overflow: hidden;
+      }
+      .sidebar {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 100% !important;
+        border-right: none;
+      }
+      .reader-view {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 20;
+        display: none;
+      }
+      body.reader-active .reader-view {
+        display: flex;
+      }
+      .btn-back-mobile {
+        display: inline-flex;
+      }
+      .reader-toolbar {
+        padding: 8px 12px;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+      }
+      .reader-actions {
+        width: 100%;
+        justify-content: space-between;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">WB</div>
+      <div class="brand-text">
+        <h1>WBHS Circulars & Memos Reader</h1>
+        <p>West Bengal Health Scheme &bull; Complete Archive 2008 &ndash; Present</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div class="stat-pill">
+        <span>Available Circulars:</span>
+        <strong id="stat-count">0</strong>
+      </div>
+      <div class="stat-pill">
+        <span>Storage:</span>
+        <strong id="stat-storage">0.00 MB</strong>
+      </div>
+      <button class="btn-prescription-lookup" id="btn-prescription-lookup" onclick="openLookupModal()" title="Prescription verification and cross-circular fact lookup">
+        <span>🔍</span>
+        <span>Prescription Lookup</span>
+      </button>
+      <button class="btn-mobile-info" onclick="openMobileModal()" title="View on Phone via Wi-Fi">
+        <span>📱</span>
+        <span>Phone View</span>
+      </button>
+      <button class="btn-sync" id="btn-sync" onclick="triggerSync()">
+        <span id="sync-icon">&#x21bb;</span>
+        <span id="sync-label">Sync Portal</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Live Sync Progression Banner -->
+  <div class="progression-banner" id="progression-banner">
+    <div class="progression-top">
+      <div class="progression-status">
+        <span class="spinner"></span>
+        <span id="progression-status-text">Synchronizing with government portal...</span>
+      </div>
+      <div class="progression-percent" id="progression-percent">0%</div>
+    </div>
+    <div class="progression-bar-bg">
+      <div class="progression-bar-fill" id="progression-bar-fill"></div>
+    </div>
+    <div class="progression-item-label" id="progression-item-label">Checking portal records...</div>
+  </div>
+
+  <!-- Main Body Split Screen -->
+  <div class="app-container">
+
+    <!-- Left Sidebar: Chronological List (Newest to Oldest) -->
+    <aside class="sidebar">
+      <div class="sidebar-controls">
+        <div class="search-box">
+          <span class="search-icon">&#128269;</span>
+          <input
+            type="text"
+            id="search-input"
+            class="search-input"
+            placeholder="Search date (e.g. 30 Oct 2026), memo no, or subject..."
+            oninput="handleSearch(this.value)"
+          />
+        </div>
+        <div class="filter-chips">
+          <button class="chip active" onclick="setFilter('all', this)">All Circulars</button>
+          <button class="chip" onclick="setFilter('digital', this)">Digital Text</button>
+          <button class="chip" onclick="setFilter('scanned', this)">Scanned (OCR)</button>
+        </div>
+      </div>
+
+      <div class="list-header-info">
+        <span id="list-counter">Showing 0 circulars</span>
+        <span>Chronological: Newest &rarr; 2008</span>
+      </div>
+
+      <div class="circular-list" id="circular-list">
+        <!-- Rendered dynamically -->
+      </div>
+    </aside>
+
+    <!-- Right Reader Pane: Zero-Download Instant Inline Viewer -->
+    <main class="reader-view" id="reader-view">
+      <div class="reader-toolbar" id="reader-toolbar" style="display: none;">
+        <button class="btn-back-mobile" id="btn-back-mobile" onclick="closeMobileReader()">
+          <span>&#8592;</span> Back to List
+        </button>
+        <div class="reader-meta">
+          <div class="reader-memo-line">
+            <span class="reader-memo-no" id="reader-memo-no">-</span>
+            <span class="reader-date" id="reader-date">-</span>
+          </div>
+          <div class="reader-subject" id="reader-subject" title="">-</div>
+        </div>
+
+        <div class="reader-actions">
+          <div class="tab-toggle">
+            <button class="tab-btn active" id="tab-pdf" onclick="switchTab('pdf')">PDF Viewer</button>
+            <button class="tab-btn" id="tab-facts" onclick="switchTab('facts')">📋 Comparison Facts</button>
+            <button class="tab-btn" id="tab-text" onclick="switchTab('text')">📜 Orders & Guidelines</button>
+          </div>
+          <a href="#" target="_blank" class="btn-icon" id="btn-new-tab" title="Open inline PDF in dedicated browser tab without saving to computer">
+            <span>&#8599;</span> Open Tab
+          </a>
+        </div>
+      </div>
+
+      <div class="reader-content" id="reader-content">
+        <!-- Empty Placeholder state -->
+        <div class="empty-state" id="empty-state">
+          <div class="empty-state-icon">&#128196;</div>
+          <h3>Select a circular to read</h3>
+          <p>Click any circular on the left to read it directly inside your browser without saving any PDF to your device.</p>
+        </div>
+
+        <!-- Inline Embedded PDF Frame -->
+        <iframe class="pdf-frame" id="pdf-frame" style="display: none;"></iframe>
+
+        <!-- Prescription Comparison Facts Pane (NO prose summaries) -->
+        <div class="facts-view-container" id="facts-view-container">
+          <div id="circular-facts-card" class="facts-card">
+            <div style="padding: 40px; text-align: center; color: var(--text-muted);">
+              Loading prescription comparison facts...
+            </div>
+          </div>
+        </div>
+
+        <!-- Orders & Guidelines Information Pane -->
+        <div class="text-view-container" id="text-view-container">
+          <div id="circular-info-card" class="info-container">
+            <div style="padding: 40px; text-align: center; color: var(--text-muted);">
+              Loading circular information & guidelines...
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+  </div>
+
+  <!-- Mobile Access Modal -->
+  <div class="modal-overlay" id="mobile-modal" onclick="closeMobileModal(event)">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-top">
+        <h3>📱 Open on Your Phone</h3>
+        <button class="modal-close" onclick="closeMobileModal()">&times;</button>
+      </div>
+      <p class="modal-step">1. Connect your phone to the <strong>same Wi-Fi network</strong> as this computer.</p>
+      <p class="modal-step">2. Scan this QR code with your phone camera:</p>
+      <div class="qr-wrapper">
+        <img id="mobile-qr-img" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=http://10.170.17.68:3000" alt="Scan QR Code" width="180" height="180" />
+      </div>
+      <p class="modal-step">Or open your phone's browser (Safari/Chrome) and enter:</p>
+      <div class="url-copy-row">
+        <div class="url-display" id="mobile-url-display">http://10.170.17.68:3000</div>
+        <button class="btn-copy" id="btn-copy-url" onclick="copyMobileUrl()">Copy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Prescription Quick Lookup & Fact Matcher Modal -->
+  <div class="modal-overlay" id="lookup-modal" onclick="closeLookupModal(event)">
+    <div class="lookup-modal-card" onclick="event.stopPropagation()">
+      <div class="lookup-modal-header">
+        <h3><span>🔍</span> Prescription Check & Cross-Circular Lookup</h3>
+        <button class="modal-close" onclick="closeLookupModal()">&times;</button>
+      </div>
+      <div class="lookup-modal-body">
+        <p style="font-size: 13px; color: var(--text-muted); line-height: 1.4;">
+          Quickly verify whether a hospital, drug, treatment, or package is admissible under WBHS, and find the exact circular and line number.
+        </p>
+        <div class="lookup-search-input-wrap">
+          <span class="lookup-search-icon">🔍</span>
+          <input
+            type="text"
+            id="lookup-search-input"
+            placeholder="Search hospital name, memo no, drug, or clinical test (e.g. Tata Medical, 98-F, oncology)..."
+            oninput="handleLookupInput(this.value)"
+          />
+        </div>
+        <div class="lookup-example-pills">
+          <span style="font-size: 11px; color: var(--text-muted);">Quick Search:</span>
+          <button class="lookup-pill" onclick="setLookupQuery('Tata Medical')">Tata Medical</button>
+          <button class="lookup-pill" onclick="setLookupQuery('Neotia')">Neotia Getwel</button>
+          <button class="lookup-pill" onclick="setLookupQuery('Apollo')">Apollo</button>
+          <button class="lookup-pill" onclick="setLookupQuery('98-F')">Memo 98-F (Card Surrender)</button>
+          <button class="lookup-pill" onclick="setLookupQuery('96-F')">Memo 96-F</button>
+          <button class="lookup-pill" onclick="setLookupQuery('oncology')">Oncology / Chemotherapy</button>
+          <button class="lookup-pill" onclick="setLookupQuery('dialysis')">Dialysis</button>
+          <button class="lookup-pill" onclick="setLookupQuery('mri')">MRI / CT Scan</button>
+          <button class="lookup-pill" onclick="setLookupQuery('death claims')">Death Claims</button>
+        </div>
+
+        <div id="lookup-results-container" style="display: flex; flex-direction: column; gap: 10px; margin-top: 6px;">
+          <div style="padding: 30px; text-align: center; color: var(--text-muted); font-size: 13px;">
+            Type a hospital name, memo number, drug, or test above to see exact structured facts and matching document lines.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let allCirculars = [];
+    let currentFilter = 'all';
+    let searchQuery = '';
+    let selectedId = null;
+    let isStaticMode = false;
+    let extractedTextsMap = null;
+    let comparisonFactsMap = new Map();
+
+    async function loadStats() {
+      try {
+        if (!isStaticMode) {
+          const res = await fetch('/api/stats').catch(() => null);
+          if (res && res.ok) {
+            const data = await res.json();
+            document.getElementById('stat-count').innerText = data.downloadedCount || 0;
+            document.getElementById('stat-storage').innerText = (data.totalStorageMB || '0.00') + ' MB';
+            return;
+          }
+        }
+        // Calculate stats client-side in static mode
+        const downloaded = allCirculars.filter(c => c.status === 'downloaded');
+        const totalBytes = downloaded.reduce((acc, c) => acc + (c.fileSizeBytes || 0), 0);
+        document.getElementById('stat-count').innerText = downloaded.length;
+        document.getElementById('stat-storage').innerText = (totalBytes / (1024 * 1024)).toFixed(2) + ' MB';
+      } catch (err) {
+        console.error('Failed to load stats', err);
+      }
+    }
+
+    async function loadCirculars() {
+      try {
+        let res = null;
+        try {
+          res = await fetch('/api/circulars');
+        } catch (e) {}
+
+        if (!res || !res.ok) {
+          // Static Mode fallback (GitHub Pages, Cloudflare Pages, etc.)
+          isStaticMode = true;
+          res = await fetch('data/manifest.json');
+        }
+
+        const data = await res.json();
+        allCirculars = Array.isArray(data) ? data : Object.values(data);
+
+        // Ensure sorted newest to oldest
+        allCirculars.sort((a, b) => {
+          const tA = a.timestamp || (a.isoDate ? new Date(a.isoDate).getTime() : 0);
+          const tB = b.timestamp || (b.isoDate ? new Date(b.isoDate).getTime() : 0);
+          return tB - tA;
+        });
+
+        renderList();
+        loadStats();
+        loadComparisonFactsIndex();
+
+        // Auto-select the first (newest) item if none selected
+        if (!selectedId && allCirculars.length > 0) {
+          selectCircular(allCirculars[0].id);
+        }
+      } catch (err) {
+        console.error('Failed to load circulars', err);
+        showToast('Error loading circulars from server');
+      }
+    }
+
+    function getFormattedDate(item) {
+      if (item.displayDate) return item.displayDate;
+      if (item.dmyDate) return item.dmyDate;
+      if (item.originalDate) return item.originalDate;
+      return item.isoDate || '';
+    }
+
+    function renderList() {
+      const container = document.getElementById('circular-list');
+      container.innerHTML = '';
+
+      const filtered = allCirculars.filter(item => {
+        // Filter pills
+        if (currentFilter === 'digital' && item.isScanned) return false;
+        if (currentFilter === 'scanned' && !item.isScanned) return false;
+
+        // Search query
+        if (searchQuery) {
+          const q = searchQuery.toLowerCase();
+          const matchMemo = (item.memoNo || '').toLowerCase().includes(q);
+          const matchSub = (item.subject || '').toLowerCase().includes(q);
+          const matchDmy = (item.dmyDate || '').toLowerCase().includes(q);
+          const matchDisplay = (item.displayDate || '').toLowerCase().includes(q);
+          const matchOrig = (item.originalDate || '').toLowerCase().includes(q);
+
+          // Deep search in Comparison Facts (HCO names, HCO codes, file no, clinical terms, districts, categories)
+          let matchFacts = false;
+          const facts = comparisonFactsMap ? comparisonFactsMap.get(item.id) : null;
+          if (facts) {
+            if ((facts.fileNo || '').toLowerCase().includes(q)) matchFacts = true;
+            if ((facts.actionCategory || '').toLowerCase().includes(q)) matchFacts = true;
+            if ((facts.effectiveStartDate || '').toLowerCase().includes(q)) matchFacts = true;
+            if ((facts.validityExpiryDate || '').toLowerCase().includes(q)) matchFacts = true;
+            if (facts.hcoDetails) {
+              for (const h of facts.hcoDetails) {
+                if (
+                  (h.presentName || '').toLowerCase().includes(q) ||
+                  (h.hcoCode || '').toLowerCase().includes(q) ||
+                  (h.previousName || '').toLowerCase().includes(q) ||
+                  (h.addressDistrict || '').toLowerCase().includes(q) ||
+                  (h.categorySpecialty || '').toLowerCase().includes(q) ||
+                  (h.status || '').toLowerCase().includes(q)
+                ) {
+                  matchFacts = true;
+                  break;
+                }
+              }
+            }
+            if (!matchFacts && facts.medicalScope) {
+              for (const t of facts.medicalScope.coveredTreatments || []) {
+                if ((t.name || '').toLowerCase().includes(q) || (t.code || '').toLowerCase().includes(q)) {
+                  matchFacts = true;
+                  break;
+                }
+              }
+              if (!matchFacts) {
+                for (const r of facts.medicalScope.ratesAndCaps || []) {
+                  if ((r.item || '').toLowerCase().includes(q) || (r.amountOrLimit || '').toLowerCase().includes(q)) {
+                    matchFacts = true;
+                    break;
+                  }
+                }
+              }
+              if (!matchFacts) {
+                for (const cond of facts.medicalScope.conditions || []) {
+                  if (cond.toLowerCase().includes(q)) {
+                    matchFacts = true;
+                    break;
+                  }
+                }
+              }
+            }
+          }
+
+          return matchMemo || matchSub || matchDmy || matchDisplay || matchOrig || matchFacts;
+        }
+        return true;
+      });
+
+      document.getElementById('list-counter').innerText = `Showing ${filtered.length} of ${allCirculars.length} circulars`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state" style="padding: 20px;">
+            <p>No circulars match your search.</p>
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach(item => {
+        const card = document.createElement('div');
+        card.className = `circular-card ${item.id === selectedId ? 'active' : ''}`;
+        card.onclick = () => selectCircular(item.id);
+
+        const badgeClass = item.isScanned ? 'scanned' : 'digital';
+        const badgeLabel = item.isScanned ? 'Scanned (OCR)' : 'Digital Text';
+        const sizeKb = Math.round((item.fileSizeBytes || 0) / 1024);
+        const displayDate = getFormattedDate(item);
+        const dmyDate = item.dmyDate || item.originalDate || '';
+
+        card.innerHTML = `
+          <div class="card-top">
+            <span class="date-badge">
+              &#128197; ${displayDate}
+              ${dmyDate && dmyDate !== displayDate ? `<span class="date-sub">(${dmyDate})</span>` : ''}
+            </span>
+            <span class="memo-badge">${escapeHtml(item.memoNo)}</span>
+          </div>
+          <div class="card-title" title="${escapeHtml(item.subject)}">${escapeHtml(item.subject)}</div>
+          <div class="card-bottom">
+            <div class="status-badges">
+              <span class="badge-tag ${badgeClass}">${badgeLabel}</span>
+              <span>${sizeKb} KB</span>
+            </div>
+            <span class="read-now-cta">Read PDF &rarr;</span>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    async function selectCircular(id) {
+      selectedId = id;
+      const item = allCirculars.find(c => c.id === id);
+      if (!item) return;
+
+      // Update active state in sidebar
+      document.querySelectorAll('.circular-card').forEach(el => el.classList.remove('active'));
+      const activeEl = Array.from(document.querySelectorAll('.circular-card')).find(el => el.onclick.toString().includes(id));
+      if (activeEl) activeEl.classList.add('active');
+
+      const displayDate = getFormattedDate(item);
+      const dmy = item.dmyDate || item.originalDate || '';
+
+      // Update toolbar
+      document.getElementById('empty-state').style.display = 'none';
+      document.getElementById('reader-toolbar').style.display = 'flex';
+      document.getElementById('reader-memo-no').innerText = item.memoNo;
+      document.getElementById('reader-date').innerText = `Date: ${displayDate} (${dmy})`;
+      document.getElementById('reader-subject').innerText = item.subject;
+      document.getElementById('reader-subject').title = item.subject;
+
+      // Inline PDF URL (served with Content-Disposition: inline or static file)
+      let pdfUrl = `/api/pdf/${item.id}#toolbar=1&navpanes=0`;
+      if (isStaticMode) {
+        const fname = item.pdfFilename || (item.pdfPath ? item.pdfPath.replace(/\\/g, '/').split('/').pop() : '');
+        pdfUrl = `downloads/${encodeURIComponent(fname)}#toolbar=1&navpanes=0`;
+      }
+      const iframe = document.getElementById('pdf-frame');
+      iframe.src = pdfUrl;
+      iframe.style.display = 'block';
+
+      document.getElementById('btn-new-tab').href = pdfUrl;
+
+      // Load extracted text & structured comparison facts in background
+      loadExtractedText(item);
+      loadFacts(item);
+
+      // Default back to PDF view tab
+      switchTab('pdf');
+
+      // Expand to full screen on mobile devices
+      document.body.classList.add('reader-active');
+    }
+
+    function closeMobileReader() {
+      document.body.classList.remove('reader-active');
+    }
+
+    let currentMobileUrl = 'http://10.170.17.68:3000';
+
+    async function loadNetworkInfo() {
+      try {
+        const res = await fetch('/api/network');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.mobileUrl) {
+            currentMobileUrl = data.mobileUrl;
+            const disp = document.getElementById('mobile-url-display');
+            const img = document.getElementById('mobile-qr-img');
+            if (disp) disp.innerText = currentMobileUrl;
+            if (img) img.src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(currentMobileUrl)}`;
+          }
+        }
+      } catch (e) {}
+    }
+
+    function openMobileModal() {
+      const modal = document.getElementById('mobile-modal');
+      if (modal) modal.classList.add('active');
+    }
+
+    function closeMobileModal(event) {
+      const modal = document.getElementById('mobile-modal');
+      if (!modal) return;
+      if (event && event.target && event.target !== modal && !event.target.classList.contains('modal-close')) {
+        return;
+      }
+      modal.classList.remove('active');
+    }
+
+    function copyMobileUrl() {
+      navigator.clipboard.writeText(currentMobileUrl).then(() => {
+        showToast('Link copied to clipboard!');
+        const btn = document.getElementById('btn-copy-url');
+        if (btn) btn.innerText = 'Copied!';
+        setTimeout(() => { if (btn) btn.innerText = 'Copy'; }, 2000);
+      }).catch(() => {
+        showToast(`Address: ${currentMobileUrl}`);
+      });
+    }
+
+    async function loadExtractedText(item) {
+      const container = document.getElementById('circular-info-card');
+      if (container) {
+        container.innerHTML = `
+          <div style="padding: 40px; text-align: center; color: var(--text-muted);">
+            <span class="spinner" style="display: inline-block; margin-bottom: 10px;"></span>
+            <p>Extracting guidelines and orders from document...</p>
+          </div>
+        `;
+      }
+
+      let rawText = '';
+      if (!isStaticMode) {
+        try {
+          const res = await fetch(`/api/text/${item.id}`);
+          if (res.ok) {
+            const data = await res.json();
+            rawText = data.text || '';
+          }
+        } catch (err) {}
+      }
+
+      if (!rawText) {
+        // Static mode or fallback: load from data/extracted_texts.json
+        try {
+          if (!extractedTextsMap) {
+            const res = await fetch('data/extracted_texts.json');
+            if (res.ok) {
+              const list = await res.json();
+              extractedTextsMap = new Map();
+              const entries = Array.isArray(list) ? list : Object.values(list);
+              entries.forEach(rec => extractedTextsMap.set(rec.id, rec));
+            }
+          }
+          const record = extractedTextsMap ? extractedTextsMap.get(item.id) : null;
+          rawText = record?.text || '';
+        } catch (e) {}
+      }
+
+      renderInformationCard(item, rawText);
+    }
+
+    let currentFormattedSummary = '';
+
+    function renderInformationCard(item, rawText) {
+      const container = document.getElementById('circular-info-card');
+      if (!container) return;
+
+      const info = extractInformationFromCircular(item, rawText);
+      const displayDate = getFormattedDate(item);
+      const dmy = item.dmyDate || item.originalDate || '';
+
+      // Build copyable summary text for work
+      currentFormattedSummary = [
+        `============================================================`,
+        `GOVERNMENT OF WEST BENGAL - HEALTH SCHEME ORDER SUMMARY`,
+        `============================================================`,
+        `MEMO NUMBER:       ${item.memoNo}`,
+        `DATE OF ORDER:     ${displayDate} (${dmy})`,
+        `SUBJECT / TITLE:   ${item.subject}`,
+        `CLASSIFICATION:    ${info.orderType}`,
+        `AUTHORITY:         Finance Department (Medical Cell), Govt of West Bengal`,
+        `============================================================`,
+        ``,
+        `[ KEY ORDERS & DIRECTIVES ]`,
+        ...info.directives.map((d, i) => `${i + 1}. ${d}`),
+        ``,
+        `[ GUIDELINES & PROCEDURAL CONDITIONS ]`,
+        ...info.guidelines.map((g, i) => `• ${g}`),
+        ``,
+        `[ APPLICABILITY & BENEFICIARIES ]`,
+        `* Applicable to: State Government Employees, Pensioners, AIS & Family Dependants`,
+        ...(info.dates.length > 0 ? [``, `[ IMPORTANT DATES & DEADLINES ]`, ...info.dates.map(dt => `• ${dt}`)] : []),
+        `============================================================`
+      ].join('\n');
+
+      let html = `
+        <!-- Header Banner -->
+        <div class="info-header-card">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;">
+            <div class="info-cat-badge" style="background-color: ${info.badgeColor}; color: ${info.textColor}; border: 1px solid ${info.textColor}40;">
+              <span>📌</span> ${info.orderType}
+            </div>
+            <button class="btn-copy-summary" onclick="copyStructuredSummary()" title="Copy this official information summary to paste into letters or notes">
+              <span>📋</span> Copy Information for Work
+            </button>
+          </div>
+          <h2 class="info-header-title">${escapeHtml(item.subject)}</h2>
+          <div class="info-meta-chips">
+            <span class="meta-chip"><strong>Memo No:</strong> ${escapeHtml(item.memoNo)}</span>
+            <span class="meta-chip"><strong>Date:</strong> ${displayDate} (${dmy})</span>
+            <span class="meta-chip"><strong>Document:</strong> ${info.isScanned ? (info.hasRealOcr ? '⚡ Scanned Order (OCR Read)' : 'Physical Signed Scan') : 'Searchable Digital Document'}</span>
+          </div>
+        </div>
+      `;
+
+      if (info.isScanned && !info.hasRealOcr) {
+        html += `
+          <div class="scanned-info-banner">
+            <span style="font-size: 26px;">📄</span>
+            <div style="flex: 1;">
+              <strong style="font-size: 14px; color: #fbbf24;">Scanned Paper Order (Image PDF):</strong>
+              <p style="margin-top: 4px; color: #fde68a; font-size: 13px;">
+                This circular was published as a physical signed scan. Click the button below to run the OCR engine, read every word, and extract all orders and guidelines:
+              </p>
+              <button class="btn-run-ocr" onclick="triggerOcr('${item.id}')">
+                <span>⚡</span> Read PDF with OCR & Extract Information
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      // Key Orders & Directives
+      html += `
+        <div class="info-block">
+          <div class="info-block-title">
+            <span>⚖️</span> KEY ORDERS & DIRECTIVES
+          </div>
+          <ul class="directive-list">
+            ${info.directives.map(d => `<li class="directive-item">${escapeHtml(d)}</li>`).join('')}
+          </ul>
+        </div>
+      `;
+
+      // Guidelines & Rules
+      html += `
+        <div class="info-block">
+          <div class="info-block-title">
+            <span>📜</span> GUIDELINES & PROCEDURAL RULES
+          </div>
+          <ul class="guideline-list">
+            ${info.guidelines.map(g => `<li class="guideline-item">${escapeHtml(g)}</li>`).join('')}
+          </ul>
+        </div>
+      `;
+
+      // Applicability & Important Dates
+      html += `
+        <div class="info-block">
+          <div class="info-block-title">
+            <span>📅</span> APPLICABILITY, DEADLINES & REFERENCES
+          </div>
+          <div class="info-key-value-grid">
+            <div class="kv-card">
+              <div class="kv-label">Target Beneficiaries</div>
+              <div class="kv-value">State Govt Employees, Pensioners, AIS & Family Dependants</div>
+            </div>
+            <div class="kv-card">
+              <div class="kv-label">Issuing Authority</div>
+              <div class="kv-value">Finance Department (Medical Cell), Govt of West Bengal</div>
+            </div>
+            ${info.dates.length > 0 ? `
+              <div class="kv-card" style="grid-column: 1 / -1;">
+                <div class="kv-label">Important Dates & Mentioned Deadlines</div>
+                <div class="kv-value">${info.dates.map(dt => `• ${escapeHtml(dt)}`).join('<br/>')}</div>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+
+      // Full Cleaned Document Text (Expandable Accordion)
+      if (rawText && rawText.trim().length > 30) {
+        html += `
+          <details class="raw-text-accordion">
+            <summary>📄 View Full Cleaned Text Content (${rawText.length} characters)</summary>
+            <pre class="clean-text-body">${escapeHtml(info.cleanedText)}</pre>
+          </details>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    function extractInformationFromCircular(item, rawText) {
+      const sub = item.subject || '';
+      const subLower = sub.toLowerCase();
+
+      let orderType = 'Administrative & Departmental Order';
+      let badgeColor = 'rgba(56, 189, 248, 0.15)';
+      let textColor = '#38bdf8';
+
+      if (subLower.includes('empanelment') || subLower.includes('hco') || subLower.includes('hospital') || subLower.includes('diagnostic')) {
+        orderType = 'Hospital Empanelment & Healthcare Organisation Order';
+        badgeColor = 'rgba(16, 185, 129, 0.15)';
+        textColor = '#34d399';
+      } else if (subLower.includes('rate') || subLower.includes('package') || subLower.includes('surgical') || subLower.includes('medicine') || subLower.includes('oncology')) {
+        orderType = 'Medical Treatment & Rate Revision Guideline';
+        badgeColor = 'rgba(168, 85, 247, 0.15)';
+        textColor = '#c084fc';
+      } else if (subLower.includes('extension') || subLower.includes('period') || subLower.includes('deadline')) {
+        orderType = 'Deadline & Tenure Extension Directive';
+        badgeColor = 'rgba(245, 158, 11, 0.15)';
+        textColor = '#fbbf24';
+      } else if (subLower.includes('guideline') || subLower.includes('procedure') || subLower.includes('claim') || subLower.includes('death')) {
+        orderType = 'Claim Settlement & Operational Guidelines';
+        badgeColor = 'rgba(99, 102, 241, 0.15)';
+        textColor = '#818cf8';
+      } else if (subLower.includes('enrolment') || subLower.includes('swastha sathi') || subLower.includes('ayushman') || subLower.includes('card')) {
+        orderType = 'Beneficiary Enrolment & Scheme Coverage Directive';
+        badgeColor = 'rgba(236, 72, 153, 0.15)';
+        textColor = '#f472b6';
+      }
+
+      const cleanText = (rawText || '')
+        .replace(/\r\n/g, '\n')
+        .replace(/\n+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      const hasRealText = cleanText.length > 50;
+      const directives = [];
+      const guidelines = [];
+      const dates = [];
+
+      if (hasRealText) {
+        // Extract dates with regex
+        const dateRegex = /\b(\d{1,2}(?:st|nd|rd|th)?[\s./-](?:January|February|March|April|May|June|July|August|September|October|November|December|[A-Za-z]{3}|\d{1,2})[\s./-]\d{2,4})\b/gi;
+        let dm;
+        while ((dm = dateRegex.exec(cleanText)) !== null) {
+          if (!dates.includes(dm[1]) && dates.length < 5) dates.push(dm[1]);
+        }
+
+        const sentences = cleanText.split(/(?<=[.?!])\s+/).filter(s => s.length > 25);
+        for (const s of sentences) {
+          const sLower = s.toLowerCase();
+          // Filter out header boilerplate lines
+          if (sLower.includes('khadya bhavan') || sLower.includes('mirza ghalib') || sLower.includes('kolkata-700087') || sLower.includes('copy forwarded for information')) {
+            continue;
+          }
+
+          if (
+            sLower.includes('ordered') ||
+            sLower.includes('pleased to') ||
+            sLower.includes('directed to') ||
+            sLower.includes('hereby approved') ||
+            sLower.includes('sanction is hereby') ||
+            (sLower.includes('rates') && sLower.includes('revised')) ||
+            sLower.includes('extend the deadline')
+          ) {
+            if (directives.length < 5) directives.push(s.trim());
+          } else if (
+            sLower.includes('guideline') ||
+            sLower.includes('compliance') ||
+            sLower.includes('requested to') ||
+            sLower.includes('terms') ||
+            sLower.includes('conditions') ||
+            sLower.includes('submit') ||
+            sLower.includes('surrender') ||
+            sLower.includes('shall be') ||
+            sLower.includes('required to') ||
+            sLower.includes('prescribed') ||
+            sLower.includes('reimbursement')
+          ) {
+            if (guidelines.length < 5) guidelines.push(s.trim());
+          }
+        }
+      }
+
+      if (directives.length === 0) {
+        directives.push(`Official directive issued regarding: "${sub}". Order issued under Memo No. ${item.memoNo} dated ${item.displayDate || item.originalDate}.`);
+      }
+
+      if (guidelines.length === 0) {
+        guidelines.push(`Adhere to standard West Bengal Health Scheme (WBHS) conditions and approved schedules as issued by Medical Cell, Finance Department.`);
+        if (subLower.includes('empanelment')) {
+          guidelines.push(`Empaneled health care organisation (HCO) is authorized to provide cashless/reimbursement medical facilities under approved rates.`);
+        } else if (subLower.includes('deadline') || subLower.includes('extension') || subLower.includes('card')) {
+          guidelines.push(`All Drawing and Disbursing Officers (DDO) and Pension Sanctioning Authorities must verify declarations and ensure compliance within timeline.`);
+        }
+      }
+
+      return {
+        orderType,
+        badgeColor,
+        textColor,
+        cleanedText: cleanText,
+        directives,
+        guidelines,
+        dates,
+        isScanned: item.isScanned,
+        hasRealOcr: hasRealText
+      };
+    }
+
+    async function triggerOcr(id) {
+      const btn = event ? event.target.closest('button') : null;
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner" style="display:inline-block; vertical-align:middle; margin-right:6px;"></span> Reading PDF with OCR engine (~2s)...';
+      }
+
+      showToast('Analyzing scanned PDF with OCR engine...');
+
+      try {
+        const res = await fetch(`/api/ocr/${id}`, { method: 'POST' });
+        const data = await res.json();
+        if (data.success && data.text) {
+          showToast('OCR extracted successfully! Real orders & guidelines loaded.');
+          const item = allCirculars.find(c => c.id === id);
+          if (item) {
+            item.isScanned = true;
+            renderInformationCard(item, data.text);
+          }
+        } else {
+          showToast(data.error || 'OCR could not read document');
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '⚡ Try OCR Again';
+          }
+        }
+      } catch (err) {
+        showToast('Error connecting to OCR engine');
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '⚡ Try OCR Again';
+        }
+      }
+    }
+
+    function copyStructuredSummary() {
+      if (!currentFormattedSummary) return;
+      navigator.clipboard.writeText(currentFormattedSummary).then(() => {
+        showToast('Copied! Ready to paste into letters or notes.');
+      }).catch(() => {
+        showToast('Summary copied.');
+      });
+    }
+
+    let currentFormattedFacts = '';
+
+    async function loadComparisonFactsIndex() {
+      try {
+        let res = null;
+        if (!isStaticMode) {
+          res = await fetch('/api/comparison-facts?limit=1000').catch(() => null);
+        }
+        if (!res || !res.ok) {
+          res = await fetch('data/comparison_facts.json').catch(() => null);
+        }
+        if (res && res.ok) {
+          const list = await res.json();
+          comparisonFactsMap = new Map();
+          const entries = Array.isArray(list) ? list : Object.values(list);
+          entries.forEach(f => comparisonFactsMap.set(f.id, f));
+        }
+      } catch (e) {}
+    }
+
+    async function loadFacts(item) {
+      const container = document.getElementById('circular-facts-card');
+      if (container) {
+        container.innerHTML = `
+          <div style="padding: 40px; text-align: center; color: var(--text-muted);">
+            <span class="spinner" style="display: inline-block; margin-bottom: 10px;"></span>
+            <p>Loading Comparison Facts for ${escapeHtml(item.memoNo)}...</p>
+          </div>
+        `;
+      }
+
+      let facts = comparisonFactsMap ? comparisonFactsMap.get(item.id) : null;
+      if (!facts && !isStaticMode) {
+        try {
+          const res = await fetch(`/api/comparison-facts/${item.id}`);
+          if (res.ok) {
+            facts = await res.json();
+          }
+        } catch (e) {}
+      }
+
+      if (!facts) {
+        // Fallback: extract client side using extracted text if available
+        let rawText = '';
+        if (extractedTextsMap && extractedTextsMap.has(item.id)) {
+          rawText = extractedTextsMap.get(item.id).text || '';
+        }
+        facts = extractFactsClient(item, rawText);
+      }
+
+      if (facts) {
+        if (!comparisonFactsMap) comparisonFactsMap = new Map();
+        comparisonFactsMap.set(item.id, facts);
+      }
+
+      renderFactsCard(item, facts);
+    }
+
+    function getCategoryStyle(cat) {
+      const c = (cat || '').toLowerCase();
+      if (c.includes('empanel') && !c.includes('de-')) return { bg: 'rgba(16, 185, 129, 0.2)', text: '#34d399', border: '#10b981', label: 'Empanelment' };
+      if (c.includes('renewal') || c.includes('extension')) return { bg: 'rgba(56, 189, 248, 0.2)', text: '#38bdf8', border: '#0284c7', label: 'Renewal / Extension' };
+      if (c.includes('nomenclature') || c.includes('name')) return { bg: 'rgba(168, 85, 247, 0.2)', text: '#c084fc', border: '#8b5cf6', label: 'Nomenclature / Name Change' };
+      if (c.includes('de-') || c.includes('suspend') || c.includes('cancel')) return { bg: 'rgba(239, 68, 68, 0.2)', text: '#f87171', border: '#ef4444', label: 'De-empanelment / Suspension' };
+      if (c.includes('rate') || c.includes('package') || c.includes('tariff')) return { bg: 'rgba(245, 158, 11, 0.2)', text: '#fbbf24', border: '#d97706', label: 'Rate & Package Revision' };
+      if (c.includes('drug') || c.includes('medicine')) return { bg: 'rgba(20, 184, 166, 0.2)', text: '#2dd4bf', border: '#14b8a6', label: 'Drug & Medicine Rule' };
+      if (c.includes('claim') || c.includes('reimbursement')) return { bg: 'rgba(99, 102, 241, 0.2)', text: '#818cf8', border: '#6366f1', label: 'Reimbursement / Claim Rule' };
+      return { bg: 'rgba(148, 163, 184, 0.2)', text: '#cbd5e1', border: '#64748b', label: cat || 'General Circular' };
+    }
+
+    function renderFactsCard(item, facts) {
+      const container = document.getElementById('circular-facts-card');
+      if (!container) return;
+
+      const displayDate = getFormattedDate(item);
+      const dmy = item.dmyDate || item.originalDate || '';
+
+      // Normalize fields from ComparisonFactsRecord or fallback
+      const memoNo = facts.memoNo || item.memoNo;
+      const fileNo = facts.fileNo || 'N/A';
+      const orderDate = facts.orderDate || displayDate;
+      const effectiveStartDate = facts.effectiveStartDate || (facts.effectiveDates && facts.effectiveDates[0]) || 'Immediate / Circular Date';
+      const validityExpiryDate = facts.validityExpiryDate || (facts.effectiveDates && facts.effectiveDates.find(d => d.toLowerCase().includes('valid'))) || 'Until further notification / As per schedule';
+      const actionCategory = facts.actionCategory || 'General Circular';
+
+      const hcoList = facts.hcoDetails || (facts.hospitals ? facts.hospitals.map(h => ({
+        presentName: h.name,
+        hcoCode: h.code,
+        categorySpecialty: h.category || 'General',
+        status: h.status
+      })) : []);
+
+      const coveredItems = (facts.medicalScope && facts.medicalScope.coveredTreatments)
+        ? facts.medicalScope.coveredTreatments
+        : (facts.coveredItems || []);
+
+      const excludedItems = (facts.medicalScope && facts.medicalScope.excludedTreatments)
+        ? facts.medicalScope.excludedTreatments
+        : [];
+
+      const ratesList = (facts.medicalScope && facts.medicalScope.ratesAndCaps)
+        ? facts.medicalScope.ratesAndCaps
+        : (facts.ratesAndLimits || []);
+
+      const conditionsList = (facts.medicalScope && facts.medicalScope.conditions)
+        ? facts.medicalScope.conditions
+        : (facts.conditionsAndExclusions || []);
+
+      const deadlinesList = (facts.medicalScope && facts.medicalScope.deadlines)
+        ? facts.medicalScope.deadlines
+        : [];
+
+      const priorOrdersList = (facts.medicalScope && facts.medicalScope.priorOrders)
+        ? facts.medicalScope.priorOrders
+        : [];
+
+      const isScanned = facts.isScanned !== undefined ? facts.isScanned : item.isScanned;
+      const needsOcr = facts.needsOcr !== undefined ? facts.needsOcr : (isScanned && item.charCount < 50);
+
+      // Format strictly structured non-summary text for copying
+      currentFormattedFacts = [
+        `================================================================================`,
+        `GOVERNMENT OF WEST BENGAL - HEALTH SCHEME COMPARISON FACTS`,
+        `================================================================================`,
+        `MEMO NUMBER:           ${memoNo}`,
+        `FILE / REFERENCE NO:   ${fileNo}`,
+        `ORDER DATE:            ${orderDate} (${dmy})`,
+        `EFFECTIVE START DATE:  ${effectiveStartDate}`,
+        `VALIDITY / EXPIRY:     ${validityExpiryDate}`,
+        `ACTION / CATEGORY:     ${actionCategory}`,
+        `DOCUMENT STATUS:       ${isScanned ? (needsOcr ? 'Physical Scanned Order (Needs OCR)' : 'Scanned Order (OCR Read)') : 'Searchable Digital Document'}`,
+        `SUBJECT / TITLE:       ${item.subject}`,
+        `--------------------------------------------------------------------------------`,
+        `[1] HEALTHCARE ORGANISATION (HCO) DETAILS:`,
+        ...hcoList.map(h => [
+          `  • Name:             ${h.presentName}`,
+          h.previousName ? `    Previous Name:    ${h.previousName}` : null,
+          h.hcoCode ? `    HCO Code No:      ${h.hcoCode}` : null,
+          `    Empanelment Status: [${h.status}]`,
+          h.addressDistrict ? `    Address/District: ${h.addressDistrict}` : null,
+          h.categorySpecialty ? `    Class/Specialty:  ${h.categorySpecialty}` : null
+        ].filter(Boolean).join('\n')),
+        ``,
+        `[2] COVERED TREATMENTS, PROCEDURES & MEDICINES:`,
+        ...coveredItems.map(c => `  • [${c.type}] ${c.name}${c.code ? ` (Code: ${c.code})` : ''}`),
+        ...(excludedItems.length > 0 ? [``, `[ EXCLUDED / NON-ADMISSIBLE ITEMS ]`, ...excludedItems.map(ex => `  • ${ex}`)] : []),
+        ``,
+        `[3] RATES, CEILINGS & PACKAGE CAPS:`,
+        ...ratesList.map(r => `  • ${r.item}: ${r.amountOrLimit}`),
+        ``,
+        `[4] KEY CONDITIONS & RULES:`,
+        ...conditionsList.map(cond => `  • ${cond}`),
+        ...(deadlinesList.length > 0 ? [``, `[ COMPLIANCE DEADLINES ]`, ...deadlinesList.map(dl => `  • ${dl}`)] : []),
+        ...(priorOrdersList.length > 0 ? [``, `[ PRIOR / REFERENCED ORDERS ]`, ...priorOrdersList.map(po => `  • ${po}`)] : []),
+        `================================================================================`
+      ].join('\n');
+
+      const catStyle = getCategoryStyle(actionCategory);
+
+      let html = `
+        <!-- Top Facts Banner -->
+        <div class="facts-banner">
+          <div class="facts-banner-title">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <span class="status-badge" style="background: ${catStyle.bg}; color: ${catStyle.text}; border: 1px solid ${catStyle.border}; font-size: 12px; padding: 4px 10px;">
+                📌 ${escapeHtml(catStyle.label)}
+              </span>
+              <span style="font-size: 12px; color: var(--text-muted);">
+                ${isScanned ? (needsOcr ? '⚠️ Physical Scanned Order' : '⚡ Scanned Order (OCR Read)') : ' Searchable Digital Document'}
+              </span>
+            </div>
+            <h2 style="margin-top: 6px; font-size: 15px; color: var(--text-main); line-height: 1.4;">
+              ${escapeHtml(item.subject)}
+            </h2>
+          </div>
+          <button class="btn-copy-facts" onclick="copyComparisonFacts()" title="Copy comparison facts to paste into prescription audit note">
+            <span>📋</span> Copy Comparison Facts
+          </button>
+        </div>
+
+        <!-- Memo & Dates Key Value Strip -->
+        <div style="background-color: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px;">
+          <div>
+            <div style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Memo / Order No</div>
+            <div style="font-size: 14px; font-weight: bold; color: var(--accent); margin-top: 3px;">${escapeHtml(memoNo)}</div>
+          </div>
+          <div>
+            <div style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">File / Reference No</div>
+            <div style="font-size: 13px; font-weight: 600; color: var(--text-main); margin-top: 3px; font-family: monospace;">${escapeHtml(fileNo)}</div>
+          </div>
+          <div>
+            <div style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Order Date</div>
+            <div style="font-size: 13px; font-weight: 600; color: var(--text-main); margin-top: 3px;">${escapeHtml(orderDate)} (${escapeHtml(dmy)})</div>
+          </div>
+          <div>
+            <div style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Effective / Start Date</div>
+            <div style="font-size: 13px; font-weight: 600; color: #34d399; margin-top: 3px;">${escapeHtml(effectiveStartDate)}</div>
+          </div>
+          <div>
+            <div style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Validity / Expiry Date</div>
+            <div style="font-size: 13px; font-weight: 600; color: #fbbf24; margin-top: 3px;">${escapeHtml(validityExpiryDate)}</div>
+          </div>
+        </div>
+
+        <!-- 2-Column Grid for Facts -->
+        <div class="facts-grid">
+
+          <!-- Section 1: HCO Details -->
+          <div class="fact-section" style="grid-column: 1 / -1;">
+            <div class="fact-section-title">
+              <span>🏥</span> HCO / Hospital / Diagnostic Centre Details
+            </div>
+            <table class="facts-table">
+              <thead>
+                <tr>
+                  <th>Hospital / Healthcare Organisation Name</th>
+                  <th>Previous Name (if change)</th>
+                  <th>HCO Code</th>
+                  <th>Address / District</th>
+                  <th>Class / Specialty</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${hcoList.map(h => {
+                  const s = (h.status || 'Mentioned').toLowerCase();
+                  let badgeClass = 'mentioned';
+                  if (s.includes('empanel') && !s.includes('de-')) badgeClass = 'empaneled';
+                  else if (s.includes('renew')) badgeClass = 'renewed';
+                  else if (s.includes('de-') || s.includes('suspend')) badgeClass = 'de-empaneled';
+                  else if (s.includes('name')) badgeClass = 'renewed';
+
+                  return `
+                    <tr>
+                      <td style="font-weight: 700; color: var(--text-main);">${escapeHtml(h.presentName)}</td>
+                      <td style="color: var(--text-muted); font-style: italic;">${escapeHtml(h.previousName || '-')}</td>
+                      <td style="font-family: monospace; color: #38bdf8; font-weight: bold; font-size: 13px;">${escapeHtml(h.hcoCode || '-')}</td>
+                      <td style="color: var(--text-muted);">${escapeHtml(h.addressDistrict || '-')}</td>
+                      <td style="color: var(--text-main);">${escapeHtml(h.categorySpecialty || '-')}</td>
+                      <td><span class="status-badge ${badgeClass}">${escapeHtml(h.status || 'Mentioned')}</span></td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Section 2: Covered Treatments & Medicines -->
+          <div class="fact-section">
+            <div class="fact-section-title">
+              <span>💊</span> Covered Treatments, Procedures & Medicines
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 4px;">
+              ${coveredItems.map(c => `
+                <div class="fact-tag">
+                  <span class="fact-tag-type">${escapeHtml(c.type)}</span>
+                  <span>${escapeHtml(c.name)}</span>
+                  ${c.code ? `<span style="font-family: monospace; color: var(--accent); margin-left: 4px;">[${escapeHtml(c.code)}]</span>` : ''}
+                </div>
+              `).join('')}
+            </div>
+
+            ${excludedItems.length > 0 ? `
+              <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-color);">
+                <div style="font-size: 11px; color: #f87171; font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">
+                  🚫 Excluded / Non-Admissible Items:
+                </div>
+                ${excludedItems.map(ex => `
+                  <div style="font-size: 12px; color: #fca5a5; line-height: 1.4;">• ${escapeHtml(ex)}</div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Section 3: Rates, Caps & Limits -->
+          <div class="fact-section">
+            <div class="fact-section-title">
+              <span>💰</span> Rates, Caps & Package Limits
+            </div>
+            <table class="facts-table">
+              <thead>
+                <tr>
+                  <th>Treatment / Scope</th>
+                  <th>Approved Rate / Ceiling Limit</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${ratesList.map(r => `
+                  <tr>
+                    <td style="color: var(--text-muted); font-size: 12px;">${escapeHtml(r.item)}</td>
+                    <td style="font-weight: 700; color: #34d399; font-size: 13px;">${escapeHtml(r.amountOrLimit)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Section 4: Key Conditions & Rules -->
+          <div class="fact-section" style="grid-column: 1 / -1;">
+            <div class="fact-section-title">
+              <span>⚠️</span> Medical Prescription Conditions, Rules & References
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px;">
+              <div>
+                <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; text-transform: uppercase; margin-bottom: 6px;">
+                  Key Prescription Conditions:
+                </div>
+                <div style="display: flex; flex-direction: column;">
+                  ${conditionsList.map(cond => `
+                    <div class="condition-item">
+                      <span class="condition-bullet">▪</span>
+                      <span>${escapeHtml(cond)}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+
+              ${deadlinesList.length > 0 || priorOrdersList.length > 0 ? `
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                  ${deadlinesList.length > 0 ? `
+                    <div>
+                      <div style="font-size: 11px; color: #fbbf24; font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">
+                        ⏰ Compliance Deadlines:
+                      </div>
+                      ${deadlinesList.map(dl => `
+                        <div style="font-size: 12px; color: #fde68a; line-height: 1.4;">• ${escapeHtml(dl)}</div>
+                      `).join('')}
+                    </div>
+                  ` : ''}
+
+                  ${priorOrdersList.length > 0 ? `
+                    <div>
+                      <div style="font-size: 11px; color: var(--accent); font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">
+                        📎 Prior / Referenced Orders:
+                      </div>
+                      ${priorOrdersList.map(po => `
+                        <div style="font-size: 12px; color: #94a3b8; font-family: monospace;">• ${escapeHtml(po)}</div>
+                      `).join('')}
+                    </div>
+                  ` : ''}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+        </div>
+      `;
+
+      container.innerHTML = html;
+    }
+
+    function copyComparisonFacts() {
+      if (!currentFormattedFacts) return;
+      navigator.clipboard.writeText(currentFormattedFacts).then(() => {
+        showToast('Comparison facts copied! Ready to check against prescription.');
+      }).catch(() => {
+        showToast('Facts copied to clipboard.');
+      });
+    }
+
+    // Modal & Cross-Circular Lookup Functions
+    function openLookupModal() {
+      const modal = document.getElementById('lookup-modal');
+      if (modal) {
+        modal.classList.add('active');
+        const input = document.getElementById('lookup-search-input');
+        if (input) {
+          input.focus();
+          if (input.value) handleLookupInput(input.value);
+        }
+      }
+    }
+
+    function closeLookupModal(event) {
+      const modal = document.getElementById('lookup-modal');
+      if (!modal) return;
+      if (event && event.target && event.target !== modal && !event.target.classList.contains('modal-close')) {
+        return;
+      }
+      modal.classList.remove('active');
+    }
+
+    function setLookupQuery(val) {
+      const input = document.getElementById('lookup-search-input');
+      if (input) {
+        input.value = val;
+        handleLookupInput(val);
+      }
+    }
+
+    let lookupDebounceTimer = null;
+    function handleLookupInput(val) {
+      clearTimeout(lookupDebounceTimer);
+      lookupDebounceTimer = setTimeout(() => {
+        executeLookup(val);
+      }, 200);
+    }
+
+    async function executeLookup(query) {
+      const q = (query || '').trim();
+      const container = document.getElementById('lookup-results-container');
+      if (!container) return;
+
+      if (!q) {
+        container.innerHTML = `
+          <div style="padding: 30px; text-align: center; color: var(--text-muted); font-size: 13px;">
+            Type a hospital name, memo number, drug, or test above to see exact structured facts and matching document lines.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = `
+        <div style="padding: 24px; text-align: center; color: var(--text-muted);">
+          <span class="spinner" style="display: inline-block; margin-bottom: 8px;"></span>
+          <p>Searching across indexed circulars for "${escapeHtml(q)}"...</p>
+        </div>
+      `;
+
+      let results = null;
+      if (!isStaticMode) {
+        try {
+          const res = await fetch(`/api/lookup?q=${encodeURIComponent(q)}&limit=25`);
+          if (res.ok) {
+            results = await res.json();
+          }
+        } catch (e) {}
+      }
+
+      if (!results) {
+        // Client-side search fallback
+        results = performClientSideLookup(q);
+      }
+
+      renderLookupResults(results);
+    }
+
+    function renderLookupResults(results) {
+      const container = document.getElementById('lookup-results-container');
+      if (!container) return;
+
+      if (!results || results.matches.length === 0) {
+        container.innerHTML = `
+          <div style="padding: 30px; text-align: center; color: var(--text-muted); font-size: 13px;">
+            <p style="font-size: 15px; font-weight: 600; color: var(--text-main); margin-bottom: 6px;">No exact matches found for "${escapeHtml(results ? results.query : '')}"</p>
+            <p>Try searching for hospital aliases (e.g. "Tata Medical", "Neotia"), memo numbers (e.g. "98-F", "96-F"), or clinical keywords ("oncology", "dialysis", "MRI").</p>
+          </div>
+        `;
+        return;
+      }
+
+      let html = `
+        <div style="font-size: 12px; color: var(--text-muted); font-weight: 600; padding: 4px 0;">
+          Found ${results.totalMatches} matching circular(s) for "${escapeHtml(results.query)}":
+        </div>
+      `;
+
+      results.matches.forEach(m => {
+        const c = m.circular;
+        const f = m.facts;
+        const displayDate = getFormattedDate(c);
+        const dmy = c.dmyDate || c.originalDate || '';
+
+        html += `
+          <div class="lookup-match-card" onclick="selectFromLookup('${c.id}')">
+            <div class="lookup-match-top">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span class="memo-badge" style="background-color: #0284c7; color: white; padding: 2px 8px; border-radius: 4px; font-weight: bold; font-size: 12px;">${escapeHtml(c.memoNo)}</span>
+                <span style="font-size: 12px; color: var(--text-muted);">&#128197; ${escapeHtml(displayDate)} (${escapeHtml(dmy)})</span>
+              </div>
+              <span style="font-size: 11px; color: var(--accent); font-weight: 600;">Open &rarr;</span>
+            </div>
+            <div style="font-size: 13px; font-weight: 600; color: var(--text-main); line-height: 1.4;">${escapeHtml(c.subject)}</div>
+            
+            <!-- Hospitals & Status -->
+            ${f.hospitals && f.hospitals.length > 0 ? `
+              <div style="display: flex; flex-wrap: wrap; gap: 4px; align-items: center;">
+                <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">Hospitals:</span>
+                ${f.hospitals.slice(0, 3).map(h => `
+                  <span class="status-badge ${h.status.toLowerCase().includes('empanel') && !h.status.toLowerCase().includes('de-') ? 'empaneled' : (h.status.toLowerCase().includes('renew') ? 'renewed' : 'mentioned')}">${escapeHtml(h.name)} [${escapeHtml(h.status)}]</span>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            <!-- Rates & Covered Items -->
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px;">
+              ${f.coveredItems && f.coveredItems.length > 0 ? `
+                <span style="color: var(--accent); font-weight: 600;">Items: ${f.coveredItems.slice(0, 2).map(it => escapeHtml(it.name)).join(', ')}</span>
+              ` : ''}
+              ${f.ratesAndLimits && f.ratesAndLimits.length > 0 ? `
+                <span style="color: #34d399; font-weight: 600;">Rate/Limit: ${escapeHtml(f.ratesAndLimits[0].amountOrLimit)}</span>
+              ` : ''}
+            </div>
+
+            <!-- Exact Matching Lines -->
+            ${m.matchingLines && m.matchingLines.length > 0 ? `
+              <div style="margin-top: 4px;">
+                <div style="font-size: 11px; color: #34d399; font-weight: 600;">Exact Document Line Matches:</div>
+                ${m.matchingLines.slice(0, 3).map(ml => `
+                  <div class="lookup-line-snippet">
+                    <span style="color: #38bdf8; font-weight: bold;">Line ${ml.lineNo}:</span> "${escapeHtml(ml.text)}"
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function selectFromLookup(id) {
+      closeLookupModal();
+      selectCircular(id);
+      switchTab('facts');
+    }
+
+    // Client-side fallback fact extraction (for static mode or offline)
+    function extractFactsClient(item, rawText) {
+      const text = (rawText || '').trim();
+      const sub = item.subject || '';
+      const subLower = sub.toLowerCase();
+      const textLower = text.toLowerCase();
+      const clean = text.replace(/\r\n/g, '\n').replace(/\n+/g, ' ').replace(/\s+/g, ' ');
+
+      const displayDate = getFormattedDate(item);
+      const circularDate = item.dmyDate || item.originalDate || displayDate;
+
+      const effectiveDates = [];
+      const dateMatch = clean.match(/(?:with effect from|w\.?e\.?f\.?|effective from|valid up to|valid till|deadline for [^.]+? (?:up to|till)|extended [^.]+? (?:up to|till))\s*([0-9]{1,2}(?:st|nd|rd|th)?[\s./-][A-Za-z0-9./-]+[\s./-][0-9]{2,4})/gi);
+      if (dateMatch) {
+        dateMatch.forEach(dm => {
+          if (!effectiveDates.includes(dm.trim()) && effectiveDates.length < 4) effectiveDates.push(dm.trim());
+        });
+      }
+
+      const hospitals = [];
+      const knownHospitals = [
+        { name: 'Tata Medical Center, Rajarhat', aliases: ['tata medical center', 'tmc rajarhat', 'tata medical'], category: 'Speciality Oncology' },
+        { name: 'Neotia Getwel Healthcare Centre, Siliguri', aliases: ['neotia getwel', 'neotia healthcare', 'getwel'], category: 'Multispeciality' },
+        { name: 'Paramount Hospital Pvt. Ltd., Siliguri', aliases: ['paramount hospital', 'paramount hospital pvt'], category: 'Multispeciality' },
+        { name: 'Apollo Multispeciality Hospitals, Kolkata', aliases: ['apollo hospital', 'apollo gleneagles', 'apollo multispeciality'], category: 'Class-1 Multispeciality' },
+        { name: 'Ruby General Hospital, Kolkata', aliases: ['ruby general hospital', 'ruby hospital'], category: 'Class-1 Multispeciality' },
+        { name: 'Medica Superspecialty Hospital, Kolkata', aliases: ['medica superspecialty', 'medica hospital'], category: 'Class-1 Multispeciality' },
+        { name: 'Fortis Hospital, Anandapur, Kolkata', aliases: ['fortis hospital', 'fortis anandapur'], category: 'Class-1 Multispeciality' },
+        { name: 'B.M. Birla Heart Research Centre, Kolkata', aliases: ['b.m. birla', 'bm birla', 'birla heart'], category: 'Speciality Cardiac' },
+        { name: 'Rabindranath Tagore International Institute of Cardiac Sciences (RTIICS)', aliases: ['rtiics', 'rn tagore', 'rabindranath tagore'], category: 'Super-speciality' },
+        { name: 'Peerless Hospitex Hospital & Research Centre', aliases: ['peerless hospitex', 'peerless hospital'], category: 'Multispeciality' },
+        { name: 'Woodlands Multispeciality Hospital, Kolkata', aliases: ['woodlands multispeciality', 'woodlands hospital'], category: 'Class-1 Multispeciality' },
+        { name: 'Sankara Nethralaya, Kolkata', aliases: ['sankara nethralaya', 'sankara eye'], category: 'Speciality Eye' }
+      ];
+
+      for (const kh of knownHospitals) {
+        if (subLower.includes(kh.aliases[0]) || kh.aliases.some(a => textLower.includes(a))) {
+          let status = 'Mentioned';
+          if (textLower.includes('de-empanel') || subLower.includes('de-empanel')) status = 'De-empaneled';
+          else if (textLower.includes('suspend') || subLower.includes('suspend')) status = 'Suspended';
+          else if (textLower.includes('renew') || subLower.includes('renew') || textLower.includes('extension of empanelment')) status = 'Renewed';
+          else if (textLower.includes('empanelled as') || subLower.includes('empanelment')) status = 'Empaneled';
+
+          const codeMatch = clean.match(/(?:Code No\.?|Code:?)\s*([0-9]{7,12})/i);
+          hospitals.push({
+            name: kh.name,
+            status,
+            category: kh.category,
+            code: codeMatch ? codeMatch[1] : undefined
+          });
+        }
+      }
+
+      const coveredItems = [];
+      const clinical = [
+        { term: 'surgical oncology', name: 'Surgical Oncology Procedures', type: 'Procedure' },
+        { term: 'radiation oncology', name: 'Radiation Oncology (IMRT/IGRT/Brachytherapy)', type: 'Procedure' },
+        { term: 'medical oncology', name: 'Medical Oncology (Chemotherapy / Immunotherapy)', type: 'Treatment' },
+        { term: 'chemotherapy', name: 'Chemotherapy Daycare & Inpatient Infusion', type: 'Treatment' },
+        { term: 'dialysis', name: 'Hemodialysis / Peritoneal Dialysis', type: 'Treatment' },
+        { term: 'cardiology', name: 'Cardiology Services & Angioplasty', type: 'Treatment' },
+        { term: 'mri', name: 'MRI (Magnetic Resonance Imaging)', type: 'Investigation' },
+        { term: 'ct scan', name: 'CT Scan / High Resolution CT', type: 'Investigation' },
+        { term: 'pet scan', name: 'PET-CT Whole Body Scan', type: 'Investigation' },
+        { term: 'cost of medicine', name: 'Cost of Medicine Reimbursement', type: 'Medicine' },
+        { term: 'cancer medicine', name: 'Specialized Oncology & Cancer Chemotherapy Medicines', type: 'Medicine' }
+      ];
+
+      for (const c of clinical) {
+        if (subLower.includes(c.term) || textLower.includes(c.term)) {
+          coveredItems.push({ name: c.name, type: c.type });
+        }
+      }
+
+      const ratesAndLimits = [];
+      const rateMatches = clean.match(/(?:Rs\.?|₹|INR)\s*([0-9,]+(?:\.[0-9]{2})?|-?)\s*(?:\/-\s*)?(?:per\s+[a-z]+|package|limit|ceiling)?/gi);
+      if (rateMatches) {
+        rateMatches.slice(0, 4).forEach(rm => {
+          if (/\d/.test(rm)) {
+            ratesAndLimits.push({ item: sub.substring(0, 35), amountOrLimit: rm.trim() });
+          }
+        });
+      }
+
+      const conditionsAndExclusions = [];
+      if (subLower.includes('cashless') || textLower.includes('cashless')) {
+        conditionsAndExclusions.push('Cashless Facility: Applicable for eligible beneficiaries holding valid WBHS enrollment');
+      }
+      if (subLower.includes('swastha sathi') || subLower.includes('ayushman') || textLower.includes('swasthya sathi') || textLower.includes('ayushman bharat')) {
+        conditionsAndExclusions.push('Card Condition: Mandatory surrender of Swasthya Sathi and/or Ayushman Bharat cards with submission of proof/declaration');
+      }
+      if (textLower.includes('prior approval') || textLower.includes('pre-authorization')) {
+        conditionsAndExclusions.push('Pre-authorization: Prior administrative approval / permission required before undergoing non-emergency procedure');
+      }
+      if (textLower.includes('indoor') || textLower.includes('ipd')) {
+        conditionsAndExclusions.push('Scope: Indoor (IPD) hospitalisation treatment covered');
+      }
+      if (textLower.includes('opd') || textLower.includes('outpatient') || subLower.includes('medicine')) {
+        conditionsAndExclusions.push('Scope: Outpatient (OPD) consultation & medicine reimbursement admissible as per schedule');
+      }
+      if (conditionsAndExclusions.length === 0) {
+        conditionsAndExclusions.push('Beneficiary Requirement: Production of valid WBHS enrollment ID and signed prescription by authorized medical specialist');
+      }
+
+      return {
+        id: item.id,
+        memoNo: item.memoNo,
+        circularDate,
+        displayDate,
+        effectiveDates: effectiveDates.length > 0 ? effectiveDates : ['Refer to circular date / schedule'],
+        hospitals: hospitals.length > 0 ? hospitals : [{ name: 'All Empaneled WBHS Health Care Organisations (Statewide)', status: 'Empaneled' }],
+        coveredItems: coveredItems.length > 0 ? coveredItems : [{ name: sub.substring(0, 50), type: 'Package' }],
+        ratesAndLimits: ratesAndLimits.length > 0 ? ratesAndLimits : [{ item: 'Standard Schedule of Charges', amountOrLimit: 'As per WBHS Schedule' }],
+        conditionsAndExclusions
+      };
+    }
+
+    function performClientSideLookup(query) {
+      const q = query.toLowerCase().trim();
+      const matches = [];
+
+      for (const circular of allCirculars) {
+        const textRecord = extractedTextsMap ? extractedTextsMap.get(circular.id) : null;
+        const rawText = textRecord?.text || '';
+        const facts = extractFactsClient(circular, rawText);
+
+        const matchedFields = [];
+        const matchingLines = [];
+
+        if (circular.memoNo.toLowerCase().includes(q)) matchedFields.push('Memo No');
+        if (circular.subject.toLowerCase().includes(q)) matchedFields.push('Subject');
+
+        for (const h of facts.hospitals) {
+          if (h.name.toLowerCase().includes(q) || (h.code && h.code.toLowerCase().includes(q))) {
+            matchedFields.push('Hospital');
+          }
+        }
+        for (const c of facts.coveredItems) {
+          if (c.name.toLowerCase().includes(q)) matchedFields.push('Covered Item');
+        }
+
+        if (rawText) {
+          const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+          for (let i = 0; i < lines.length; i++) {
+            if (lines[i].toLowerCase().includes(q)) {
+              matchingLines.push({ lineNo: i + 1, text: lines[i] });
+              if (matchingLines.length >= 4) break;
+            }
+          }
+        }
+
+        if (matchedFields.length > 0 || matchingLines.length > 0) {
+          matches.push({ circular, facts, matchedFields, matchingLines });
+          if (matches.length >= 25) break;
+        }
+      }
+
+      return { query, totalMatches: matches.length, matches };
+    }
+
+    function switchTab(tab) {
+      const tabPdf = document.getElementById('tab-pdf');
+      const tabFacts = document.getElementById('tab-facts');
+      const tabText = document.getElementById('tab-text');
+      const pdfFrame = document.getElementById('pdf-frame');
+      const factsView = document.getElementById('facts-view-container');
+      const textView = document.getElementById('text-view-container');
+
+      tabPdf.classList.remove('active');
+      if (tabFacts) tabFacts.classList.remove('active');
+      tabText.classList.remove('active');
+      pdfFrame.style.display = 'none';
+      if (factsView) factsView.classList.remove('active');
+      textView.classList.remove('active');
+
+      if (tab === 'pdf') {
+        tabPdf.classList.add('active');
+        pdfFrame.style.display = 'block';
+      } else if (tab === 'facts') {
+        if (tabFacts) tabFacts.classList.add('active');
+        if (factsView) factsView.classList.add('active');
+      } else {
+        tabText.classList.add('active');
+        textView.classList.add('active');
+      }
+    }
+
+    function handleSearch(val) {
+      searchQuery = val.trim();
+      renderList();
+    }
+
+    function setFilter(filter, btn) {
+      currentFilter = filter;
+      document.querySelectorAll('.filter-chips .chip').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      renderList();
+    }
+
+    async function triggerSync() {
+      if (isStaticMode) {
+        showToast('Running on Cloud: Automated sync runs every 6 hrs via GitHub Actions!');
+        return;
+      }
+
+      const btn = document.getElementById('btn-sync');
+      const icon = document.getElementById('sync-icon');
+      const label = document.getElementById('sync-label');
+
+      btn.disabled = true;
+      icon.innerHTML = '<span class="spinner"></span>';
+      label.innerText = 'Syncing...';
+      showToast('Starting portal sync in background...');
+
+      try {
+        const res = await fetch('/api/sync', { method: 'POST' });
+        const data = await res.json();
+
+        if (res.status === 202) {
+          pollSyncStatus();
+        } else {
+          showToast(data.error || 'Sync request failed');
+          resetSyncBtn();
+        }
+      } catch (err) {
+        showToast('Failed to trigger sync');
+        resetSyncBtn();
+      }
+    }
+
+    function pollSyncStatus() {
+      const banner = document.getElementById('progression-banner');
+      const statusText = document.getElementById('progression-status-text');
+      const percentEl = document.getElementById('progression-percent');
+      const fillBar = document.getElementById('progression-bar-fill');
+      const itemLabel = document.getElementById('progression-item-label');
+
+      banner.classList.add('active');
+
+      const interval = setInterval(async () => {
+        try {
+          const res = await fetch('/api/sync-status');
+          const data = await res.json();
+
+          if (data.isSyncing) {
+            statusText.innerText = data.statusText || 'Syncing circulars...';
+            percentEl.innerText = `${data.percent || 0}%`;
+            fillBar.style.width = `${data.percent || 0}%`;
+            itemLabel.innerText = data.currentItem ? `Processing: ${data.currentItem}` : `Phase: ${data.phase}`;
+          } else {
+            clearInterval(interval);
+            percentEl.innerText = '100%';
+            fillBar.style.width = '100%';
+            statusText.innerText = 'Sync completed successfully!';
+            setTimeout(() => {
+              banner.classList.remove('active');
+            }, 3000);
+            resetSyncBtn();
+            showToast('Portal synchronization complete!');
+            await loadCirculars();
+          }
+        } catch (err) {
+          clearInterval(interval);
+          banner.classList.remove('active');
+          resetSyncBtn();
+        }
+      }, 800);
+    }
+
+    function resetSyncBtn() {
+      const btn = document.getElementById('btn-sync');
+      const icon = document.getElementById('sync-icon');
+      const label = document.getElementById('sync-label');
+      btn.disabled = false;
+      icon.innerHTML = '&#x21bb;';
+      label.innerText = 'Sync Portal';
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.innerText = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 3500);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // Initial Load
+    loadNetworkInfo();
+    loadCirculars();
+  </script>
+</body>
+</html>
