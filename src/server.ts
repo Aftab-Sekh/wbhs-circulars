@@ -10,6 +10,7 @@ import { OcrService } from './ocr.js';
 import { FactExtractor } from './fact-extractor.js';
 import { FactChecker } from './fact-checker.js';
 import { ComparisonExtractor } from './comparison.js';
+import { HealthDoctor } from './doctor.js';
 import { SyncProgress, SyncStats } from './types.js';
 
 export class WebServer {
@@ -399,6 +400,34 @@ export class WebServer {
           res.writeHead(500, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ error: result.error || 'OCR failed' }));
         }
+      } catch (err: any) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
+      return;
+    }
+
+    // 12. API: System Doctor Diagnostics
+    if (method === 'GET' && pathname === '/api/doctor') {
+      try {
+        const doctor = new HealthDoctor();
+        const report = await doctor.diagnose(false);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(report));
+      } catch (err: any) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
+      return;
+    }
+
+    // 13. API: System Doctor Auto-Fix
+    if (method === 'POST' && pathname === '/api/doctor/fix') {
+      try {
+        const doctor = new HealthDoctor();
+        const report = await doctor.diagnose(true);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(report));
       } catch (err: any) {
         res.writeHead(500, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: err.message }));

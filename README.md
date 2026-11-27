@@ -118,7 +118,23 @@ npm run web -- --port 8080
 
 ---
 
-### 2. Extract & Backfill Comparison Facts (`npm run extract-facts`)
+### 2. Auto-Fix & System Diagnostics (`autofix.bat` / `npm run autofix`)
+Runs full self-healing diagnostics across all data indexes, detects missing records, broken dates, unindexed text, or missing structured facts, and automatically repairs them:
+
+```bash
+# Run auto-fix & repair all data issues
+npm run autofix
+# or simply double-click: autofix.bat
+
+# Diagnostic scan without modifying files:
+npm run doctor
+```
+
+Inside the Web Reader, click the **🔧 Auto-Fix & Health** button in the header to view live component status and trigger in-browser self-repair anytime.
+
+---
+
+### 3. Extract & Backfill Comparison Facts (`npm run extract-facts`)
 Extracts purely structured, non-summary comparison facts across all existing downloaded and extracted circulars in `./downloads` and `./data/manifest.json`, storing the results in `./data/comparison_facts.json`:
 
 ```bash
