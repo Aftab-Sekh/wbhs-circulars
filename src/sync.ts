@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import { chromium, Browser, BrowserContext, Page } from 'playwright';
 import { CONFIG, getBrowserOptions } from './config.js';
 import { StorageService } from './storage.js';
@@ -5,6 +7,8 @@ import { ScraperService } from './scraper.js';
 import { DownloaderService } from './downloader.js';
 import { PdfParserService } from './parser.js';
 import { ComparisonExtractor } from './comparison.js';
+import { HealthDoctor } from './doctor.js';
+import { exportSite } from './export-site.js';
 import { CircularItem, ManifestEntry, ProgressCallback, SyncOptions, SyncStats } from './types.js';
 
 export class SyncEngine {
@@ -13,8 +17,8 @@ export class SyncEngine {
   private downloader: DownloaderService;
   private parser: PdfParserService;
 
-  constructor() {
-    this.storage = new StorageService();
+  constructor(storage?: StorageService) {
+    this.storage = storage || new StorageService();
     this.scraper = new ScraperService();
     this.downloader = new DownloaderService();
     this.parser = new PdfParserService();
@@ -80,18 +84,41 @@ export class SyncEngine {
         console.log(`[SyncEngine] Oldest circular: [${allCirculars[allCirculars.length - 1].displayDate} / ${allCirculars[allCirculars.length - 1].dmyDate}] ${allCirculars[allCirculars.length - 1].memoNo}`);
       }
 
-      // Step 2: Separate into already-handled vs. pending
+      // Reload fresh disk state before deduplication
+      this.storage.loadManifest(true);
+
+      // Step 2: Separate into already-handled vs. pending (including retrying previously failed/missing PDFs)
       const pendingItems: CircularItem[] = [];
+      const cachedNeedsBackfill: CircularItem[] = [];
 
       for (const item of allCirculars) {
         if (!options.force && this.storage.isAlreadyHandled(item.id)) {
           stats.alreadyDownloaded++;
+          if (this.storage.isAlreadyDownloaded(item.id) && this.storage.needsMetadataBackfill(item.id)) {
+            cachedNeedsBackfill.push(item);
+          }
         } else {
           pendingItems.push(item);
         }
       }
 
-      console.log(`[SyncEngine] Deduplication check: ${stats.alreadyDownloaded} already cached, ${pendingItems.length} pending download.`);
+      console.log(`[SyncEngine] Deduplication check: ${stats.alreadyDownloaded} already cached, ${pendingItems.length} pending download (${cachedNeedsBackfill.length} cached need metadata backfill).`);
+
+      // Backfill any already-downloaded PDFs missing extracted_texts or comparison_facts
+      if (!options.dryRun && cachedNeedsBackfill.length > 0) {
+        for (const cachedItem of cachedNeedsBackfill) {
+          const pdfPath = this.storage.getPdfFilePath(cachedItem.id);
+          const entry = this.storage.getCircularById(cachedItem.id);
+          if (pdfPath && entry) {
+            console.log(`[SyncEngine] Backfilling text & comparison facts for cached circular ${cachedItem.memoNo}...`);
+            const parseResult = await this.parser.parsePdf(pdfPath, cachedItem);
+            const textRecord = this.parser.createRecord(cachedItem, entry.pdfPath, parseResult);
+            this.storage.setExtractedTextRecord(textRecord);
+            const comparisonFacts = ComparisonExtractor.extract(cachedItem, parseResult.text);
+            this.storage.setComparisonFacts(comparisonFacts);
+          }
+        }
+      }
 
       if (onProgress) {
         onProgress({
@@ -99,7 +126,7 @@ export class SyncEngine {
           current: stats.alreadyDownloaded,
           total: allCirculars.length,
           percent: Math.round((stats.alreadyDownloaded / (allCirculars.length || 1)) * 100),
-          statusText: `Verified ${stats.alreadyDownloaded} circulars already cached on disk.`
+          statusText: `Verified ${stats.alreadyDownloaded} circulars cached; ${pendingItems.length} to sync.`
         });
       }
 
@@ -143,7 +170,9 @@ export class SyncEngine {
           // Every 30 downloads, rejuvenate session to prevent ASP.NET session timeout
           if (i > 0 && i % 30 === 0) {
             console.log(`[SyncEngine] Rejuvenating portal session at item ${i}...`);
-            await this.downloader.rejuvenateSession(page);
+            await this.downloader.rejuvenateSession(page).catch((e) => {
+              console.warn(`[SyncEngine] Session rejuvenation warning: ${e.message}`);
+            });
           }
 
           const downloadResult = await this.downloader.downloadPdfWithRetry(page, item);
@@ -152,7 +181,7 @@ export class SyncEngine {
             stats.newlyDownloaded++;
             console.log(`     Saved (${downloadResult.fileSizeBytes} bytes) -> ${item.sanitizedFilename}`);
 
-            // Step 4: Extract text & index
+            // Step 4: Extract text & index atomically
             const parseResult = await this.parser.parsePdf(downloadResult.filePath, item);
             stats.textExtracted++;
 
@@ -234,6 +263,19 @@ export class SyncEngine {
       if (browser) {
         await browser.close().catch(() => {});
       }
+    }
+
+    // Step 5: Atomic HealthDoctor verification & auto-repair (ensures manifest, texts, facts, and ./site are 100% consistent)
+    if (!options.dryRun) {
+      const doctor = new HealthDoctor(this.storage);
+      await doctor.diagnose(true);
+
+      const siteDir = path.join(CONFIG.BASE_DIR, 'site');
+      if (fs.existsSync(siteDir) && stats.newlyDownloaded > 0) {
+        await exportSite(true);
+        console.log(`[SyncEngine] Refreshed static ./site bundle with ${stats.newlyDownloaded} newly downloaded circular(s).`);
+      }
+      this.storage.invalidateCache();
     }
 
     const endTime = new Date();

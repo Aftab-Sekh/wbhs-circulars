@@ -30,7 +30,7 @@ export class WebServer {
 
   constructor() {
     this.storage = new StorageService();
-    this.syncEngine = new SyncEngine();
+    this.syncEngine = new SyncEngine(this.storage);
     this.ocrService = new OcrService(this.storage);
   }
 
@@ -325,12 +325,17 @@ export class WebServer {
             this.currentProgress.statusText = p.statusText;
           });
           this.currentProgress.lastSync = stats;
-          this.currentProgress.statusText = 'Completed successfully';
+          this.currentProgress.phase = 'completed';
+          this.currentProgress.percent = 100;
+          this.currentProgress.statusText = `Sync complete: ${stats.newlyDownloaded} new, ${stats.alreadyDownloaded} cached.`;
           console.log('[WebServer] Web-initiated sync completed successfully.');
         } catch (err: any) {
           console.error('[WebServer] Sync error:', err);
+          this.currentProgress.phase = 'error';
+          this.currentProgress.percent = 0;
           this.currentProgress.statusText = `Error: ${err.message || 'Sync failed'}`;
         } finally {
+          this.storage.invalidateCache();
           this.currentProgress.isSyncing = false;
         }
       })();
@@ -410,7 +415,7 @@ export class WebServer {
     // 12. API: System Doctor Diagnostics
     if (method === 'GET' && pathname === '/api/doctor') {
       try {
-        const doctor = new HealthDoctor();
+        const doctor = new HealthDoctor(this.storage);
         const report = await doctor.diagnose(false);
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(report));
@@ -424,8 +429,9 @@ export class WebServer {
     // 13. API: System Doctor Auto-Fix
     if (method === 'POST' && pathname === '/api/doctor/fix') {
       try {
-        const doctor = new HealthDoctor();
+        const doctor = new HealthDoctor(this.storage);
         const report = await doctor.diagnose(true);
+        this.storage.invalidateCache();
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(report));
       } catch (err: any) {

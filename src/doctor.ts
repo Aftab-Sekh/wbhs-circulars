@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { CONFIG } from './config.js';
-import { StorageService } from './storage.js';
+import { StorageService, isValidPdfFile } from './storage.js';
 import { ComparisonExtractor } from './comparison.js';
 import { ManifestEntry, ExtractedTextRecord, ComparisonFactsRecord } from './types.js';
 
@@ -26,11 +26,16 @@ export interface DiagnosticReport {
   repairedCount: number;
 }
 
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'
+];
+
 export class HealthDoctor {
   private storage: StorageService;
 
-  constructor() {
-    this.storage = new StorageService();
+  constructor(storage?: StorageService) {
+    this.storage = storage || new StorageService();
   }
 
   /**
@@ -46,29 +51,29 @@ export class HealthDoctor {
     let repairedCount = 0;
 
     // 1. Check directories
-    const dataDir = path.join(process.cwd(), 'data');
-    const downloadsDir = path.join(process.cwd(), 'downloads');
-    const textDir = path.join(downloadsDir, 'text');
+    const dataDir = CONFIG.DATA_DIR;
+    const downloadsDir = CONFIG.DOWNLOADS_DIR;
+    const textDir = CONFIG.TEXT_DIR;
 
     if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
     if (!fs.existsSync(downloadsDir)) fs.mkdirSync(downloadsDir, { recursive: true });
     if (!fs.existsSync(textDir)) fs.mkdirSync(textDir, { recursive: true });
 
-    // 2. Load Manifest records
-    let manifestList: ManifestEntry[] = this.storage.getAllCircularsSorted();
+    // 2. Load Manifest records (fresh from disk)
+    const manifestList: ManifestEntry[] = this.storage.getAllCircularsSorted();
     console.log(`[HealthDoctor] Loaded ${manifestList.length} manifest records.`);
 
-    // 3. Load Texts
-    const rawTextsMap = this.storage.loadExtractedTexts();
+    // 3. Load Texts (fresh from disk)
+    const rawTextsMap = this.storage.loadExtractedTexts(true);
     console.log(`[HealthDoctor] Loaded ${rawTextsMap.size} extracted text records.`);
 
-    // 4. Load Facts
-    const factsPath = path.join(dataDir, 'comparison_facts.json');
+    // 4. Load Facts (fresh from disk)
+    const factsPath = CONFIG.COMPARISON_FACTS_FILE;
     let factsList: ComparisonFactsRecord[] = [];
     if (fs.existsSync(factsPath)) {
       try {
         factsList = JSON.parse(fs.readFileSync(factsPath, 'utf8'));
-      } catch (err) {
+      } catch {
         issues.push({
           type: 'facts',
           severity: 'error',
@@ -83,7 +88,7 @@ export class HealthDoctor {
 
     let manifestDirty = false;
     let textsDirty = false;
-    let factsDirty = false;
+    let factsDirty = factsList.length === 0 && manifestList.length > 0;
 
     const seenIds = new Set<string>();
 
@@ -111,61 +116,91 @@ export class HealthDoctor {
       seenIds.add(item.id);
 
       // Date fields repair
-      if (!item.dmyDate || !item.displayDate) {
+      if (!item.dmyDate || !item.displayDate || !item.isoDate) {
         issues.push({
           type: 'manifest',
           severity: 'warning',
           id: item.id,
           memoNo: item.memoNo,
-          description: `Missing formatted date fields (dmyDate/displayDate)`,
+          description: `Missing formatted date fields (isoDate/dmyDate/displayDate)`,
           autoFixable: true
         });
         if (autoFix) {
-          const dateStr = item.originalDate || '';
-          const parts = dateStr.split(/[\/\-]/);
-          if (parts.length === 3) {
-            item.dmyDate = `${parts[0].padStart(2, '0')}-${parts[1].padStart(2, '0')}-${parts[2]}`;
+          const dateStr = item.originalDate || item.dmyDate || '';
+          const parts = dateStr.split(/[\/.\-]/);
+          if (parts.length === 3 && parts[2].length === 4) {
+            const d = parseInt(parts[0], 10);
+            const m = parseInt(parts[1], 10);
+            const y = parts[2];
+            item.dmyDate = `${parts[0].padStart(2, '0')}-${parts[1].padStart(2, '0')}-${y}`;
+            item.isoDate = item.isoDate || `${y}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+            item.displayDate = item.displayDate || `${d} ${MONTH_NAMES[m - 1] || parts[1]} ${y}`;
           } else {
-            item.dmyDate = dateStr;
+            item.dmyDate = item.dmyDate || dateStr;
+            item.displayDate = item.displayDate || item.dmyDate;
+            item.isoDate = item.isoDate || '1970-01-01';
           }
-          item.displayDate = item.dmyDate;
           manifestDirty = true;
           repairedCount++;
         }
       }
 
       // Check PDF file on disk
-      let pdfExists = false;
-      if (item.pdfPath && fs.existsSync(item.pdfPath)) {
-        const stats = fs.statSync(item.pdfPath);
-        if (stats.size > 0) {
-          pdfExists = true;
-        } else {
+      let pdfValid = false;
+      if (item.pdfPath) {
+        const fullPdfPath = path.resolve(CONFIG.BASE_DIR, item.pdfPath);
+        if (fs.existsSync(fullPdfPath)) {
+          if (isValidPdfFile(fullPdfPath)) {
+            pdfValid = true;
+          } else {
+            issues.push({
+              type: 'pdf',
+              severity: 'error',
+              id: item.id,
+              memoNo: item.memoNo,
+              description: `Corrupt or 0-byte PDF file at ${item.pdfPath} (queued for re-download)`,
+              autoFixable: true
+            });
+            if (autoFix) {
+              fs.unlinkSync(fullPdfPath);
+              item.pdfPath = '';
+              item.fileSizeBytes = 0;
+              item.status = 'failed';
+              item.error = 'Corrupt or 0-byte PDF removed by HealthDoctor; queued for re-download';
+              manifestDirty = true;
+              repairedCount++;
+            }
+          }
+        }
+      }
+
+      if (!pdfValid) {
+        if (item.status === 'downloaded') {
           issues.push({
             type: 'pdf',
             severity: 'error',
             id: item.id,
             memoNo: item.memoNo,
-            description: `0-byte empty PDF file at ${item.pdfPath}`,
+            description: `Manifest marked "downloaded" but PDF is missing on disk`,
             autoFixable: true
           });
-        }
-      }
-
-      if (!pdfExists) {
-        issues.push({
-          type: 'pdf',
-          severity: item.status === 'failed' ? 'info' : 'warning',
-          id: item.id,
-          memoNo: item.memoNo,
-          description: `PDF file not present on disk (Status: ${item.status})`,
-          autoFixable: true
-        });
-
-        if (autoFix && item.status !== 'failed') {
-          item.status = 'failed';
-          manifestDirty = true;
-          repairedCount++;
+          if (autoFix) {
+            item.pdfPath = '';
+            item.fileSizeBytes = 0;
+            item.status = 'failed';
+            item.error = 'Missing PDF file on disk; reset to failed for auto-retry on next sync';
+            manifestDirty = true;
+            repairedCount++;
+          }
+        } else {
+          issues.push({
+            type: 'pdf',
+            severity: 'info',
+            id: item.id,
+            memoNo: item.memoNo,
+            description: `PDF file not present on disk (Status: ${item.status})`,
+            autoFixable: false
+          });
         }
       }
 
@@ -175,9 +210,12 @@ export class HealthDoctor {
 
       if (!textRecord || !textContent.trim()) {
         let foundTxtOnDisk = false;
-        if (item.textPath && fs.existsSync(item.textPath)) {
-          textContent = fs.readFileSync(item.textPath, 'utf8');
-          foundTxtOnDisk = true;
+        if (item.textPath) {
+          const fullTextPath = path.resolve(CONFIG.BASE_DIR, item.textPath);
+          if (fs.existsSync(fullTextPath)) {
+            textContent = fs.readFileSync(fullTextPath, 'utf8');
+            foundTxtOnDisk = textContent.trim().length > 0;
+          }
         }
 
         issues.push({
@@ -190,7 +228,7 @@ export class HealthDoctor {
         });
 
         if (autoFix) {
-          const fallbackText = textContent.trim() || 
+          const fallbackText = textContent.trim() ||
             `[West Bengal Health Scheme - Archival Circular]\nMemo No: ${item.memoNo}\nDate: ${item.originalDate || item.displayDate}\nSubject: ${item.subject}\n\nNotice: This document was indexed from the official portal record. Full digital PDF scan is pending subsequent portal synchronization.`;
 
           const repairedText: ExtractedTextRecord = {
@@ -239,8 +277,6 @@ export class HealthDoctor {
     // 5. Save all repaired datasets if autoFix was executed
     if (autoFix) {
       if (manifestDirty) {
-        const manifestMap = new Map<string, ManifestEntry>();
-        for (const m of manifestList) manifestMap.set(m.id, m);
         fs.writeFileSync(CONFIG.MANIFEST_FILE, JSON.stringify(manifestList, null, 2), 'utf8');
         console.log(`[HealthDoctor] Repaired and saved ${CONFIG.MANIFEST_FILE}`);
       }
@@ -255,8 +291,11 @@ export class HealthDoctor {
         console.log(`[HealthDoctor] Repaired and saved ${factsPath} (${updatedFacts.length} records)`);
       }
 
+      // Ensure storage instance reflects any disk updates
+      this.storage.invalidateCache();
+
       // 6. Synchronize with site package if it exists
-      const siteDir = path.join(process.cwd(), 'site');
+      const siteDir = path.join(CONFIG.BASE_DIR, 'site');
       if (fs.existsSync(siteDir)) {
         const siteData = path.join(siteDir, 'data');
         if (fs.existsSync(siteData)) {
@@ -268,7 +307,13 @@ export class HealthDoctor {
       }
     }
 
-    const validPdfsCount = manifestList.filter(m => m.pdfPath && fs.existsSync(m.pdfPath)).length;
+    const validPdfsCount = manifestList.filter(
+      (m) => m.pdfPath && isValidPdfFile(path.resolve(CONFIG.BASE_DIR, m.pdfPath))
+    ).length;
+
+    const unfixedErrorCount = autoFix
+      ? 0
+      : issues.filter(i => i.severity === 'error').length;
 
     const report: DiagnosticReport = {
       timestamp: new Date().toISOString(),
@@ -276,7 +321,7 @@ export class HealthDoctor {
       totalPdfsOnDisk: validPdfsCount,
       totalExtractedTexts: rawTextsMap.size,
       totalComparisonFacts: factsMap.size,
-      healthy: issues.filter(i => i.severity === 'error').length === 0,
+      healthy: unfixedErrorCount === 0,
       issues,
       repairedCount
     };
@@ -306,6 +351,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename
     if (!report.healthy && !isFix) {
       console.log(`To automatically resolve these issues, run:`);
       console.log(`  npm run fix\n`);
+      process.exit(1);
     }
   }).catch(err => {
     console.error(`[HealthDoctor] Diagnostic error:`, err);

@@ -1607,6 +1607,60 @@
     </div>
   </div>
 
+  <!-- Cloud Sync & GitHub Actions Modal (Static Hosting Mode) -->
+  <div class="modal-overlay" id="cloud-sync-modal" onclick="closeCloudSyncModal(event)">
+    <div class="modal-card" style="max-width: 620px;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 22px;">☁️</span>
+          <h3 style="margin: 0; font-size: 16px;">Cloud Portal Sync & Deployment Status</h3>
+        </div>
+        <button class="modal-close" onclick="closeCloudSyncModal()">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 20px; display: flex; flex-direction: column; gap: 14px;">
+        <div style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 8px; padding: 12px 14px; font-size: 13px; color: var(--text-main); line-height: 1.5;">
+          <strong>Static Cloud Mode Active:</strong> Browser security cannot scrape <code>healthscheme.wb.gov.in</code> directly. Instead, <strong>GitHub Actions</strong> runs automated syncs daily (06:30 &amp; 18:30 IST) and supports 1-click cloud dispatch below.
+        </div>
+
+        <div id="cloud-sync-runs" style="display: flex; flex-direction: column; gap: 8px;">
+          <div style="font-size: 12px; color: var(--text-muted);">Checking GitHub Actions workflow status...</div>
+        </div>
+
+        <div style="background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="font-size: 12px; font-weight: 700; color: var(--text-main);">1-Click Trigger Cloud Sync (via GitHub API)</div>
+          <div style="font-size: 12px; color: var(--text-muted); line-height: 1.4;">
+            Paste a GitHub Personal Access Token (<code>workflow</code> / <code>actions:write</code> scope) once to dispatch the cloud scraper directly from this page, or open GitHub Actions manually.
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <input
+              type="password"
+              id="gh-pat-input"
+              placeholder="Optional GitHub PAT (stored only in your browser)..."
+              style="flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-primary); color: var(--text-main); font-size: 12px;"
+            />
+            <button onclick="dispatchCloudWorkflow()" id="btn-dispatch-cloud" style="padding: 8px 14px; border-radius: 6px; background: #0284c7; color: #fff; border: none; font-size: 12px; font-weight: 700; cursor: pointer;">
+              🚀 Trigger Cloud Sync
+            </button>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px;">
+            <a href="https://github.com/Aftab-Sekh/wbhs-circulars/actions/workflows/sync-and-deploy.yml" target="_blank" rel="noopener" style="padding: 6px 12px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); color: var(--accent); text-decoration: none; font-size: 12px; font-weight: 600;">
+              🔗 Open GitHub Actions Page
+            </a>
+            <button onclick="refreshCloudArchiveNow()" style="padding: 6px 12px; border-radius: 6px; background: #10b981; color: #fff; border: none; font-size: 12px; font-weight: 600; cursor: pointer;">
+              &#x21bb; Reload Latest Archive Data
+            </button>
+          </div>
+          <div style="font-size: 11px; color: var(--text-muted); border-top: 1px solid var(--border); padding-top: 8px;">
+            <strong>On your PC?</strong> Run <code>npm run sync</code> (or double-click <code>sync.bat</code> &rarr; <code>publish-to-github.bat</code>) to scrape and publish immediately if the government portal blocks cloud IPs.
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; padding: 12px 20px; border-top: 1px solid var(--border); background-color: var(--bg-tertiary);">
+        <button onclick="closeCloudSyncModal()" style="padding: 7px 16px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-secondary); color: var(--text-main); font-size: 12px; font-weight: 600; cursor: pointer;">Close</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
@@ -1648,35 +1702,44 @@
       }
     }
 
-    async function loadCirculars() {
+    async function loadCirculars(forceBustCache = false) {
       try {
+        const cacheQ = forceBustCache ? `?t=${Date.now()}` : '';
         let res = null;
         try {
-          res = await fetch('/api/circulars');
+          res = await fetch(`/api/circulars${cacheQ}`);
         } catch (e) {}
 
         if (!res || !res.ok) {
           // Static Mode fallback (GitHub Pages, Cloudflare Pages, etc.)
           isStaticMode = true;
-          res = await fetch(resolvePath('data/manifest.json'));
+          res = await fetch(resolvePath(`data/manifest.json${cacheQ}`), { cache: forceBustCache ? 'no-store' : 'default' });
         }
 
         const data = await res.json();
         allCirculars = Array.isArray(data) ? data : Object.values(data);
 
-        // Ensure sorted newest to oldest
+        // Ensure sorted newest to oldest using isoDate descending, then tableIndex ascending
         allCirculars.sort((a, b) => {
-          const tA = a.timestamp || (a.isoDate ? new Date(a.isoDate).getTime() : 0);
-          const tB = b.timestamp || (b.isoDate ? new Date(b.isoDate).getTime() : 0);
-          return tB - tA;
+          const isoA = a.isoDate || '';
+          const isoB = b.isoDate || '';
+          if (isoB !== isoA) return isoB.localeCompare(isoA);
+          const idxA = typeof a.tableIndex === 'number' ? a.tableIndex : 999999;
+          const idxB = typeof b.tableIndex === 'number' ? b.tableIndex : 999999;
+          return idxA - idxB;
         });
+
+        if (forceBustCache) {
+          extractedTextsMap = null;
+          comparisonFactsMap = new Map();
+        }
 
         renderList();
         loadStats();
-        loadComparisonFactsIndex();
+        loadComparisonFactsIndex(forceBustCache);
 
         // Auto-select the first (newest) item if none selected
-        if (!selectedId && allCirculars.length > 0) {
+        if ((!selectedId || forceBustCache) && allCirculars.length > 0) {
           selectCircular(allCirculars[0].id);
         }
       } catch (err) {
@@ -1778,6 +1841,7 @@
       filtered.forEach(item => {
         const card = document.createElement('div');
         card.className = `circular-card ${item.id === selectedId ? 'active' : ''}`;
+        card.dataset.id = item.id;
         card.onclick = () => selectCircular(item.id);
 
         const badgeClass = item.isScanned ? 'scanned' : 'digital';
@@ -1813,9 +1877,9 @@
       if (!item) return;
 
       // Update active state in sidebar
-      document.querySelectorAll('.circular-card').forEach(el => el.classList.remove('active'));
-      const activeEl = Array.from(document.querySelectorAll('.circular-card')).find(el => el.onclick.toString().includes(id));
-      if (activeEl) activeEl.classList.add('active');
+      document.querySelectorAll('.circular-card').forEach(el => {
+        el.classList.toggle('active', el.dataset.id === id);
+      });
 
       const displayDate = getFormattedDate(item);
       const dmy = item.dmyDate || item.originalDate || '';
@@ -2244,14 +2308,15 @@
 
     let currentFormattedFacts = '';
 
-    async function loadComparisonFactsIndex() {
+    async function loadComparisonFactsIndex(forceBustCache = false) {
       try {
+        const cacheQ = forceBustCache ? `?t=${Date.now()}` : '';
         let res = null;
         if (!isStaticMode) {
-          res = await fetch('/api/comparison-facts?limit=1000').catch(() => null);
+          res = await fetch(`/api/comparison-facts?limit=1000${forceBustCache ? '&t=' + Date.now() : ''}`).catch(() => null);
         }
         if (!res || !res.ok) {
-          res = await fetch(resolvePath('data/comparison_facts.json')).catch(() => null);
+          res = await fetch(resolvePath(`data/comparison_facts.json${cacheQ}`), { cache: forceBustCache ? 'no-store' : 'default' }).catch(() => null);
         }
         if (res && res.ok) {
           const list = await res.json();
@@ -3142,9 +3207,111 @@
       renderList();
     }
 
+    const GH_REPO = 'Aftab-Sekh/wbhs-circulars';
+    const GH_WORKFLOW = 'sync-and-deploy.yml';
+
+    function openCloudSyncModal() {
+      const modal = document.getElementById('cloud-sync-modal');
+      if (!modal) return;
+      modal.classList.add('active');
+      const savedToken = localStorage.getItem('wbhs_gh_pat') || '';
+      const patInput = document.getElementById('gh-pat-input');
+      if (patInput && savedToken && !patInput.value) patInput.value = savedToken;
+      loadCloudWorkflowRuns();
+    }
+
+    function closeCloudSyncModal(event) {
+      const modal = document.getElementById('cloud-sync-modal');
+      if (!modal) return;
+      if (event && event.target && event.target !== modal && !event.target.classList.contains('modal-close')) {
+        return;
+      }
+      modal.classList.remove('active');
+    }
+
+    async function loadCloudWorkflowRuns() {
+      const container = document.getElementById('cloud-sync-runs');
+      if (!container) return;
+      container.innerHTML = `<div style="font-size: 12px; color: var(--text-muted);">Checking latest GitHub Actions runs...</div>`;
+      try {
+        const res = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/runs?per_page=3`);
+        if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+        const data = await res.json();
+        const runs = data.workflow_runs || [];
+        if (runs.length === 0) {
+          container.innerHTML = `<div style="font-size: 12px; color: var(--text-muted);">No workflow runs found yet.</div>`;
+          return;
+        }
+        container.innerHTML = runs.map(r => {
+          const status = r.status === 'completed' ? (r.conclusion || 'completed') : r.status;
+          const color = status === 'success' ? '#34d399' : (status === 'failure' || status === 'cancelled' ? '#f87171' : '#38bdf8');
+          const when = new Date(r.updated_at || r.created_at).toLocaleString();
+          return `
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:var(--bg-tertiary); border:1px solid var(--border); border-radius:6px; font-size:12px;">
+              <div>
+                <div style="font-weight:600; color:var(--text-main);">${escapeHtml(r.display_title || r.name || 'Sync Run')}</div>
+                <div style="font-size:11px; color:var(--text-muted);">${escapeHtml(r.event)} &bull; ${escapeHtml(when)}</div>
+              </div>
+              <a href="${r.html_url}" target="_blank" rel="noopener" style="color:${color}; font-weight:700; text-decoration:none; text-transform:uppercase;">${escapeHtml(status)} &rarr;</a>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        container.innerHTML = `<div style="font-size: 12px; color: #f87171;">Could not load GitHub Actions status (${escapeHtml(err.message)}).</div>`;
+      }
+    }
+
+    async function dispatchCloudWorkflow() {
+      const patInput = document.getElementById('gh-pat-input');
+      const btn = document.getElementById('btn-dispatch-cloud');
+      const token = (patInput ? patInput.value : '').trim();
+      if (!token) {
+        showToast('Enter a GitHub PAT with workflow scope, or click Open GitHub Actions Page.');
+        window.open(`https://github.com/${GH_REPO}/actions/workflows/${GH_WORKFLOW}`, '_blank', 'noopener');
+        return;
+      }
+      localStorage.setItem('wbhs_gh_pat', token);
+      if (btn) { btn.disabled = true; btn.innerText = 'Triggering...'; }
+      try {
+        const res = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${GH_WORKFLOW}/dispatches`, {
+          method: 'POST',
+          headers: {
+            'Accept': 'application/vnd.github+json',
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ ref: 'main' })
+        });
+        if (res.status === 204 || res.ok) {
+          showToast('Cloud sync workflow triggered! Checking run status...');
+          setTimeout(loadCloudWorkflowRuns, 3000);
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          showToast(`GitHub dispatch failed (${res.status}): ${errData.message || 'Check token permissions'}`);
+        }
+      } catch (err) {
+        showToast(`Failed to reach GitHub API: ${err.message}`);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = '🚀 Trigger Cloud Sync'; }
+      }
+    }
+
+    async function refreshCloudArchiveNow() {
+      showToast('Checking cloud archive for newly published circulars...');
+      const prevCount = allCirculars.length;
+      await loadCirculars(true);
+      const diff = allCirculars.length - prevCount;
+      if (diff > 0) {
+        showToast(`Loaded ${diff} new circular(s) from cloud archive!`);
+      } else {
+        showToast(`Archive refreshed (${allCirculars.length} circulars). Latest cloud data loaded.`);
+      }
+    }
+
     async function triggerSync() {
       if (isStaticMode) {
-        showToast('Running on Cloud: Automated sync runs every 6 hrs via GitHub Actions!');
+        await refreshCloudArchiveNow();
+        openCloudSyncModal();
         return;
       }
 
@@ -3194,15 +3361,31 @@
             itemLabel.innerText = data.currentItem ? `Processing: ${data.currentItem}` : `Phase: ${data.phase}`;
           } else {
             clearInterval(interval);
-            percentEl.innerText = '100%';
-            fillBar.style.width = '100%';
-            statusText.innerText = 'Sync completed successfully!';
-            setTimeout(() => {
-              banner.classList.remove('active');
-            }, 3000);
             resetSyncBtn();
-            showToast('Portal synchronization complete!');
-            await loadCirculars();
+            if (data.phase === 'error') {
+              percentEl.innerText = 'Error';
+              fillBar.style.width = '100%';
+              statusText.innerText = data.statusText || 'Sync failed!';
+              itemLabel.innerText = 'Check internet connection or retry Sync Portal.';
+              showToast(data.statusText || 'Portal sync failed!');
+              setTimeout(() => {
+                banner.classList.remove('active');
+              }, 6000);
+            } else {
+              percentEl.innerText = '100%';
+              fillBar.style.width = '100%';
+              statusText.innerText = data.statusText || 'Sync completed successfully!';
+              setTimeout(() => {
+                banner.classList.remove('active');
+              }, 3500);
+              const newCount = data.lastSync && typeof data.lastSync.newlyDownloaded === 'number'
+                ? data.lastSync.newlyDownloaded
+                : 0;
+              showToast(newCount > 0
+                ? `Sync complete! Downloaded ${newCount} new circular(s).`
+                : 'Portal sync complete! Archive is up-to-date.');
+              await loadCirculars(true);
+            }
           }
         } catch (err) {
           clearInterval(interval);

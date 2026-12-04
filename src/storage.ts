@@ -20,10 +20,41 @@ function safeWriteFile(filePath: string, data: string): void {
   }
 }
 
+function getFileMtime(filePath: string): number {
+  try {
+    return fs.existsSync(filePath) ? fs.statSync(filePath).mtimeMs : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Checks if a file on disk is a non-empty valid PDF (starts with %PDF-).
+ */
+export function isValidPdfFile(filePath: string): boolean {
+  try {
+    if (!fs.existsSync(filePath)) return false;
+    const stat = fs.statSync(filePath);
+    if (stat.size < 16) return false;
+    const fd = fs.openSync(filePath, 'r');
+    const header = Buffer.alloc(5);
+    fs.readSync(fd, header, 0, 5, 0);
+    fs.closeSync(fd);
+    return header.toString('ascii') === '%PDF-';
+  } catch {
+    return false;
+  }
+}
+
 export class StorageService {
   private manifestCache: Map<string, ManifestEntry> | null = null;
+  private manifestMtime = 0;
+
   private extractedTextsCache: Map<string, ExtractedTextRecord> | null = null;
+  private textsMtime = 0;
+
   private comparisonFactsCache: Map<string, ComparisonFactsRecord> | null = null;
+  private factsMtime = 0;
 
   constructor() {
     this.ensureDirectories();
@@ -42,14 +73,28 @@ export class StorageService {
   }
 
   /**
-   * Load manifest database into memory.
+   * Invalidate all in-memory caches so next reads reflect the latest disk files.
+   */
+  public invalidateCache(): void {
+    this.manifestCache = null;
+    this.manifestMtime = 0;
+    this.extractedTextsCache = null;
+    this.textsMtime = 0;
+    this.comparisonFactsCache = null;
+    this.factsMtime = 0;
+  }
+
+  /**
+   * Load manifest database into memory (auto-reloads if modified on disk).
    */
   public loadManifest(forceReload = false): Map<string, ManifestEntry> {
-    if (this.manifestCache && !forceReload) {
+    const diskMtime = getFileMtime(CONFIG.MANIFEST_FILE);
+    if (this.manifestCache && !forceReload && diskMtime === this.manifestMtime) {
       return this.manifestCache;
     }
 
     this.manifestCache = new Map<string, ManifestEntry>();
+    this.manifestMtime = diskMtime;
     if (fs.existsSync(CONFIG.MANIFEST_FILE)) {
       try {
         const raw = fs.readFileSync(CONFIG.MANIFEST_FILE, 'utf8');
@@ -71,17 +116,20 @@ export class StorageService {
     if (!this.manifestCache) return;
     const entries = Array.from(this.manifestCache.values());
     safeWriteFile(CONFIG.MANIFEST_FILE, JSON.stringify(entries, null, 2));
+    this.manifestMtime = getFileMtime(CONFIG.MANIFEST_FILE);
   }
 
   /**
-   * Load extracted texts database into memory.
+   * Load extracted texts database into memory (auto-reloads if modified on disk).
    */
   public loadExtractedTexts(forceReload = false): Map<string, ExtractedTextRecord> {
-    if (this.extractedTextsCache && !forceReload) {
+    const diskMtime = getFileMtime(CONFIG.EXTRACTED_TEXTS_FILE);
+    if (this.extractedTextsCache && !forceReload && diskMtime === this.textsMtime) {
       return this.extractedTextsCache;
     }
 
     this.extractedTextsCache = new Map<string, ExtractedTextRecord>();
+    this.textsMtime = diskMtime;
     if (fs.existsSync(CONFIG.EXTRACTED_TEXTS_FILE)) {
       try {
         const raw = fs.readFileSync(CONFIG.EXTRACTED_TEXTS_FILE, 'utf8');
@@ -103,17 +151,20 @@ export class StorageService {
     if (!this.extractedTextsCache) return;
     const entries = Array.from(this.extractedTextsCache.values());
     safeWriteFile(CONFIG.EXTRACTED_TEXTS_FILE, JSON.stringify(entries, null, 2));
+    this.textsMtime = getFileMtime(CONFIG.EXTRACTED_TEXTS_FILE);
   }
 
   /**
-   * Load comparison facts database into memory.
+   * Load comparison facts database into memory (auto-reloads if modified on disk).
    */
   public loadComparisonFacts(forceReload = false): Map<string, ComparisonFactsRecord> {
-    if (this.comparisonFactsCache && !forceReload) {
+    const diskMtime = getFileMtime(CONFIG.COMPARISON_FACTS_FILE);
+    if (this.comparisonFactsCache && !forceReload && diskMtime === this.factsMtime) {
       return this.comparisonFactsCache;
     }
 
     this.comparisonFactsCache = new Map<string, ComparisonFactsRecord>();
+    this.factsMtime = diskMtime;
     if (fs.existsSync(CONFIG.COMPARISON_FACTS_FILE)) {
       try {
         const raw = fs.readFileSync(CONFIG.COMPARISON_FACTS_FILE, 'utf8');
@@ -135,6 +186,7 @@ export class StorageService {
     if (!this.comparisonFactsCache) return;
     const entries = Array.from(this.comparisonFactsCache.values());
     safeWriteFile(CONFIG.COMPARISON_FACTS_FILE, JSON.stringify(entries, null, 2));
+    this.factsMtime = getFileMtime(CONFIG.COMPARISON_FACTS_FILE);
   }
 
   /**
@@ -229,25 +281,21 @@ export class StorageService {
   }
 
   /**
-   * Checks if a circular is already downloaded and present on disk with valid content.
+   * Checks if a circular is already downloaded and present on disk with valid non-empty PDF content.
    */
   public isAlreadyDownloaded(id: string): boolean {
     const manifest = this.loadManifest();
     const entry = manifest.get(id);
-    if (!entry || entry.status !== 'downloaded') {
+    if (!entry || entry.status !== 'downloaded' || !entry.pdfPath) {
       return false;
     }
     const fullPath = path.resolve(CONFIG.BASE_DIR, entry.pdfPath);
-    if (!fs.existsSync(fullPath)) {
-      return false;
-    }
-    const stat = fs.statSync(fullPath);
-    return stat.size > 0;
+    return isValidPdfFile(fullPath);
   }
 
   /**
-   * Checks if a circular has already been handled (either downloaded or confirmed unattached on portal).
-   * Prevents re-attempting dead portal links repeatedly on every routine sync.
+   * Checks if a circular has already been handled.
+   * Failed, missing, or 0-byte/invalid PDFs are NOT considered handled so sync retries them automatically.
    */
   public isAlreadyHandled(id: string): boolean {
     if (this.isAlreadyDownloaded(id)) {
@@ -256,7 +304,16 @@ export class StorageService {
     const manifest = this.loadManifest();
     const entry = manifest.get(id);
     if (!entry) return false;
-    return entry.status === 'failed' || entry.status === 'skipped';
+    return entry.status === 'skipped';
+  }
+
+  /**
+   * Returns true if a downloaded circular is missing its extracted text or comparison facts record.
+   */
+  public needsMetadataBackfill(id: string): boolean {
+    const texts = this.loadExtractedTexts();
+    const facts = this.loadComparisonFacts();
+    return !texts.has(id) || !facts.has(id);
   }
 
   /**

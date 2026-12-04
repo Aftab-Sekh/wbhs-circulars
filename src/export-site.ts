@@ -20,11 +20,11 @@ function copyRecursive(src: string, dest: string) {
   }
 }
 
-async function exportSite() {
+export async function exportSite(quiet: boolean = false): Promise<void> {
   const rootDir = process.cwd();
   const siteDir = path.join(rootDir, 'site');
 
-  console.log('[Export] Preparing static website package in ./site...');
+  if (!quiet) console.log('[Export] Preparing static website package in ./site...');
 
   if (fs.existsSync(siteDir)) {
     fs.rmSync(siteDir, { recursive: true, force: true });
@@ -34,7 +34,7 @@ async function exportSite() {
   // 1. Copy public assets (HTML, styles, scripts)
   const publicDir = path.join(rootDir, 'public');
   if (fs.existsSync(publicDir)) {
-    console.log('[Export] Copying web app interface...');
+    if (!quiet) console.log('[Export] Copying web app interface...');
     copyRecursive(publicDir, siteDir);
   }
 
@@ -46,7 +46,7 @@ async function exportSite() {
     const srcPath = path.join(rootDir, 'data', f);
     if (fs.existsSync(srcPath)) {
       fs.copyFileSync(srcPath, path.join(dataDest, f));
-      console.log(`[Export] Copied data/${f}`);
+      if (!quiet) console.log(`[Export] Copied data/${f}`);
     }
   }
 
@@ -54,15 +54,19 @@ async function exportSite() {
   const downloadsSrc = path.join(rootDir, 'downloads');
   const downloadsDest = path.join(siteDir, 'downloads');
   if (fs.existsSync(downloadsSrc)) {
-    console.log('[Export] Copying downloaded PDFs...');
+    if (!quiet) console.log('[Export] Copying downloaded PDFs...');
     copyRecursive(downloadsSrc, downloadsDest);
   }
 
-  console.log('\n[Export] SUCCESS! Static site generated at ./site');
-  console.log('[Export] This folder contains everything needed to run in any browser without a backend server.');
+  if (!quiet) {
+    console.log('\n[Export] SUCCESS! Static site generated at ./site');
+    console.log('[Export] This folder contains everything needed to run in any browser without a backend server.');
+  }
 }
 
-exportSite().catch((err) => {
-  console.error('[Export] Error generating site:', err);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename)) {
+  exportSite().catch((err) => {
+    console.error('[Export] Error generating site:', err);
+    process.exit(1);
+  });
+}

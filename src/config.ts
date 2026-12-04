@@ -23,10 +23,10 @@ export const CONFIG = {
   // Networking & Retries
   USER_AGENT: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
   DOWNLOAD_RATE_LIMIT_MS: Number(process.env.DOWNLOAD_RATE_LIMIT_MS) || 400,
-  MAX_RETRIES: Number(process.env.MAX_RETRIES) || 2,
-  BACKOFF_BASE_MS: Number(process.env.BACKOFF_BASE_MS) || 1000,
-  NAVIGATION_TIMEOUT_MS: 30000,
-  DOWNLOAD_TIMEOUT_MS: 15000,
+  MAX_RETRIES: Number(process.env.MAX_RETRIES) || 3,
+  BACKOFF_BASE_MS: Number(process.env.BACKOFF_BASE_MS) || 1500,
+  NAVIGATION_TIMEOUT_MS: Number(process.env.NAVIGATION_TIMEOUT_MS) || 60000,
+  DOWNLOAD_TIMEOUT_MS: Number(process.env.DOWNLOAD_TIMEOUT_MS) || 30000,
 
   // OCR threshold: if extracted characters are less than this, flag as scanned/image-only
   SCANNED_MIN_CHARS: 30,

@@ -3,7 +3,7 @@ import path from 'path';
 import { Page } from 'playwright';
 import { CONFIG } from './config.js';
 import { CircularItem } from './types.js';
-import { StorageService } from './storage.js';
+import { StorageService, isValidPdfFile } from './storage.js';
 
 export interface DownloadResult {
   success: boolean;
@@ -20,8 +20,8 @@ export class DownloaderService {
    * during large batch downloads across the entire 2008-present archive.
    */
   public async rejuvenateSession(page: Page): Promise<void> {
+    console.log(`[Downloader] Rejuvenating portal session to prevent ASP.NET session timeout...`);
     try {
-      console.log(`[Downloader] Rejuvenating portal session to prevent ASP.NET session timeout...`);
       await page.goto(CONFIG.HOME_PAGE_URL, {
         waitUntil: 'domcontentloaded',
         timeout: CONFIG.NAVIGATION_TIMEOUT_MS
@@ -39,12 +39,16 @@ export class DownloaderService {
           timeout: CONFIG.NAVIGATION_TIMEOUT_MS
         });
       }
-
-      await page.waitForSelector(CONFIG.TABLE_SELECTOR, { timeout: CONFIG.NAVIGATION_TIMEOUT_MS });
-      console.log(`[Downloader] Portal session rejuvenated successfully.`);
-    } catch (err: any) {
-      console.warn(`[Downloader] Session rejuvenation warning:`, err.message);
+    } catch (homeErr: any) {
+      console.warn(`[Downloader] Home rejuvenation fallback (${homeErr.message}). Navigating directly to circulars page...`);
+      await page.goto(CONFIG.CIRCULARS_PAGE_URL, {
+        waitUntil: 'domcontentloaded',
+        timeout: CONFIG.NAVIGATION_TIMEOUT_MS
+      });
     }
+
+    await page.waitForSelector(CONFIG.TABLE_SELECTOR, { timeout: CONFIG.NAVIGATION_TIMEOUT_MS });
+    console.log(`[Downloader] Portal session rejuvenated successfully.`);
   }
 
   /**
@@ -66,8 +70,12 @@ export class DownloaderService {
         console.log(`[Downloader] Waiting ${backoffMs}ms before retrying "${item.memoNo}"...`);
         await this.sleep(backoffMs);
 
-        // Always rejuvenate session before retry
-        await this.rejuvenateSession(page);
+        // Always rejuvenate session before retry so ASP.NET ViewState is fresh
+        try {
+          await this.rejuvenateSession(page);
+        } catch (rejuvErr: any) {
+          console.warn(`[Downloader] Rejuvenate attempt failed: ${rejuvErr.message}`);
+        }
 
         return this.downloadPdfWithRetry(page, item, attempt + 1);
       }
@@ -83,11 +91,25 @@ export class DownloaderService {
    * Internal routine to click the postback download anchor and capture the download stream.
    */
   private async performDownload(page: Page, item: CircularItem): Promise<DownloadResult> {
-    const targetSelector = `#${item.elementId}, a[id*="down_${item.tableIndex}"]`;
-    const locator = page.locator(targetSelector).first();
+    // Ensure we are still on the circulars table page
+    if ((await page.locator(CONFIG.TABLE_SELECTOR).count()) === 0) {
+      await this.rejuvenateSession(page);
+    }
 
-    if (await locator.count() === 0) {
-      throw new Error(`Download element "${targetSelector}" not found in current DOM.`);
+    // Use exact ID first, then exact suffix match (_down_<idx>) to prevent partial matches like down_1 -> down_10
+    const exactIdSelector = `[id="${item.elementId}"]`;
+    const suffixSelector = `a[id$="_down_${item.tableIndex}"], a[id="down_${item.tableIndex}"]`;
+
+    let locator = page.locator(exactIdSelector).first();
+    if ((await locator.count()) === 0) {
+      locator = page.locator(suffixSelector).first();
+    }
+    if ((await locator.count()) === 0 && item.postbackTarget) {
+      locator = page.locator(`a[href*="${item.postbackTarget}"]`).first();
+    }
+
+    if ((await locator.count()) === 0) {
+      throw new Error(`Download element "${item.elementId}" not found in current DOM.`);
     }
 
     const savePath = path.resolve(CONFIG.DOWNLOADS_DIR, item.sanitizedFilename);
@@ -110,6 +132,12 @@ export class DownloaderService {
     if (stat.size === 0) {
       fs.unlinkSync(savePath);
       throw new Error(`Downloaded file is 0 bytes.`);
+    }
+
+    // Verify file is actually a PDF rather than an ASP.NET HTML error page
+    if (!isValidPdfFile(savePath)) {
+      fs.unlinkSync(savePath);
+      throw new Error(`Downloaded file is not a valid PDF document (possible portal error page).`);
     }
 
     const sha256 = StorageService.computeSha256(savePath);
