@@ -29,6 +29,15 @@ function getFileMtime(filePath: string): number {
 }
 
 /**
+ * Resolve a stored relative path safely across Windows and Linux/macOS
+ * (converts stored Windows backslashes `\` to forward slashes `/`).
+ */
+export function resolveRepoPath(relPath: string): string {
+  const normalized = (relPath || '').replace(/\\/g, '/').replace(/^\/+/, '');
+  return path.resolve(CONFIG.BASE_DIR, normalized);
+}
+
+/**
  * Checks if a file on disk is a non-empty valid PDF (starts with %PDF-).
  */
 export function isValidPdfFile(filePath: string): boolean {
@@ -286,11 +295,11 @@ export class StorageService {
   public isAlreadyDownloaded(id: string): boolean {
     const manifest = this.loadManifest();
     const entry = manifest.get(id);
-    if (!entry || entry.status !== 'downloaded' || !entry.pdfPath) {
+    if (!entry || entry.status !== 'downloaded') {
       return false;
     }
-    const fullPath = path.resolve(CONFIG.BASE_DIR, entry.pdfPath);
-    return isValidPdfFile(fullPath);
+    const fullPath = this.getPdfFilePath(id);
+    return fullPath ? isValidPdfFile(fullPath) : false;
   }
 
   /**
@@ -370,9 +379,16 @@ export class StorageService {
    */
   public getPdfFilePath(id: string): string | null {
     const entry = this.getCircularById(id);
-    if (!entry || !entry.pdfPath) return null;
-    const fullPath = path.resolve(CONFIG.BASE_DIR, entry.pdfPath);
-    return fs.existsSync(fullPath) ? fullPath : null;
+    if (!entry) return null;
+    if (entry.pdfPath) {
+      const candidate = resolveRepoPath(entry.pdfPath);
+      if (fs.existsSync(candidate)) return candidate;
+    }
+    if (entry.pdfFilename) {
+      const byFilename = path.resolve(CONFIG.DOWNLOADS_DIR, entry.pdfFilename);
+      if (fs.existsSync(byFilename)) return byFilename;
+    }
+    return null;
   }
 
   /**

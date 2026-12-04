@@ -113,7 +113,7 @@ export class DownloaderService {
     }
 
     const savePath = path.resolve(CONFIG.DOWNLOADS_DIR, item.sanitizedFilename);
-    const relativePdfPath = path.relative(CONFIG.BASE_DIR, savePath);
+    const relativePdfPath = path.relative(CONFIG.BASE_DIR, savePath).replace(/\\/g, '/');
 
     // Set up download event listener and trigger postback click
     const [download] = await Promise.all([

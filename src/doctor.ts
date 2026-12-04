@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { CONFIG } from './config.js';
-import { StorageService, isValidPdfFile } from './storage.js';
+import { StorageService, isValidPdfFile, resolveRepoPath } from './storage.js';
 import { ComparisonExtractor } from './comparison.js';
 import { ManifestEntry, ExtractedTextRecord, ComparisonFactsRecord } from './types.js';
 
@@ -145,31 +145,68 @@ export class HealthDoctor {
         }
       }
 
-      // Check PDF file on disk
+      // Normalize stored Windows backslashes to cross-platform POSIX forward slashes
+      if (item.pdfPath && item.pdfPath.includes('\\')) {
+        item.pdfPath = item.pdfPath.replace(/\\/g, '/');
+        manifestDirty = true;
+        repairedCount++;
+      }
+      if (item.textPath && item.textPath.includes('\\')) {
+        item.textPath = item.textPath.replace(/\\/g, '/');
+        manifestDirty = true;
+        repairedCount++;
+      }
+
+      // Check PDF file on disk (supports both stored pdfPath and fallback by pdfFilename)
       let pdfValid = false;
-      if (item.pdfPath) {
-        const fullPdfPath = path.resolve(CONFIG.BASE_DIR, item.pdfPath);
-        if (fs.existsSync(fullPdfPath)) {
-          if (isValidPdfFile(fullPdfPath)) {
-            pdfValid = true;
-          } else {
+      let resolvedPdfPath = item.pdfPath ? resolveRepoPath(item.pdfPath) : '';
+      if ((!resolvedPdfPath || !fs.existsSync(resolvedPdfPath)) && item.pdfFilename) {
+        const byFilename = path.resolve(CONFIG.DOWNLOADS_DIR, item.pdfFilename);
+        if (fs.existsSync(byFilename)) {
+          resolvedPdfPath = byFilename;
+        }
+      }
+
+      if (resolvedPdfPath && fs.existsSync(resolvedPdfPath)) {
+        if (isValidPdfFile(resolvedPdfPath)) {
+          pdfValid = true;
+          const expectedRel = path.relative(CONFIG.BASE_DIR, resolvedPdfPath).replace(/\\/g, '/');
+          const actualSize = fs.statSync(resolvedPdfPath).size;
+          if (item.status !== 'downloaded' || item.pdfPath !== expectedRel || item.fileSizeBytes !== actualSize) {
             issues.push({
               type: 'pdf',
-              severity: 'error',
+              severity: 'warning',
               id: item.id,
               memoNo: item.memoNo,
-              description: `Corrupt or 0-byte PDF file at ${item.pdfPath} (queued for re-download)`,
+              description: `PDF file found on disk (${actualSize} bytes); recovering manifest link`,
               autoFixable: true
             });
             if (autoFix) {
-              fs.unlinkSync(fullPdfPath);
-              item.pdfPath = '';
-              item.fileSizeBytes = 0;
-              item.status = 'failed';
-              item.error = 'Corrupt or 0-byte PDF removed by HealthDoctor; queued for re-download';
+              item.status = 'downloaded';
+              item.pdfPath = expectedRel;
+              item.fileSizeBytes = actualSize;
+              delete item.error;
               manifestDirty = true;
               repairedCount++;
             }
+          }
+        } else {
+          issues.push({
+            type: 'pdf',
+            severity: 'error',
+            id: item.id,
+            memoNo: item.memoNo,
+            description: `Corrupt or 0-byte PDF file at ${resolvedPdfPath} (queued for re-download)`,
+            autoFixable: true
+          });
+          if (autoFix) {
+            fs.unlinkSync(resolvedPdfPath);
+            item.pdfPath = '';
+            item.fileSizeBytes = 0;
+            item.status = 'failed';
+            item.error = 'Corrupt or 0-byte PDF removed by HealthDoctor; queued for re-download';
+            manifestDirty = true;
+            repairedCount++;
           }
         }
       }
@@ -211,7 +248,7 @@ export class HealthDoctor {
       if (!textRecord || !textContent.trim()) {
         let foundTxtOnDisk = false;
         if (item.textPath) {
-          const fullTextPath = path.resolve(CONFIG.BASE_DIR, item.textPath);
+          const fullTextPath = resolveRepoPath(item.textPath);
           if (fs.existsSync(fullTextPath)) {
             textContent = fs.readFileSync(fullTextPath, 'utf8');
             foundTxtOnDisk = textContent.trim().length > 0;
@@ -307,9 +344,11 @@ export class HealthDoctor {
       }
     }
 
-    const validPdfsCount = manifestList.filter(
-      (m) => m.pdfPath && isValidPdfFile(path.resolve(CONFIG.BASE_DIR, m.pdfPath))
-    ).length;
+    const validPdfsCount = manifestList.filter((m) => {
+      if (m.pdfPath && isValidPdfFile(resolveRepoPath(m.pdfPath))) return true;
+      if (m.pdfFilename && isValidPdfFile(path.resolve(CONFIG.DOWNLOADS_DIR, m.pdfFilename))) return true;
+      return false;
+    }).length;
 
     const unfixedErrorCount = autoFix
       ? 0

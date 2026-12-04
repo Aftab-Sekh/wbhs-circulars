@@ -128,7 +128,7 @@ export class PdfParserService {
   public async parsePdf(filePath: string, item: CircularItem): Promise<ParseResult> {
     const textFileName = item.sanitizedFilename.replace(/\.pdf$/i, '.txt');
     const textFilePath = path.resolve(CONFIG.TEXT_DIR, textFileName);
-    const relativeTextPath = path.relative(CONFIG.BASE_DIR, textFilePath);
+    const relativeTextPath = path.relative(CONFIG.BASE_DIR, textFilePath).replace(/\\/g, '/');
 
     try {
       const dataBuffer = fs.readFileSync(filePath);
