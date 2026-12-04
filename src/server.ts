@@ -131,6 +131,32 @@ export class WebServer {
       return;
     }
 
+    // 1b. Static frontend assets under public/ (e.g., /vendor/pdfjs/*.mjs)
+    if (method === 'GET' && pathname.startsWith('/vendor/')) {
+      const publicRoot = path.resolve(CONFIG.BASE_DIR, 'public');
+      const requestedPath = path.resolve(publicRoot, '.' + pathname);
+      if (requestedPath.startsWith(publicRoot) && fs.existsSync(requestedPath) && fs.statSync(requestedPath).isFile()) {
+        const ext = path.extname(requestedPath).toLowerCase();
+        const mimeTypes: Record<string, string> = {
+          '.mjs': 'application/javascript; charset=utf-8',
+          '.js': 'application/javascript; charset=utf-8',
+          '.css': 'text/css; charset=utf-8',
+          '.json': 'application/json; charset=utf-8',
+          '.svg': 'image/svg+xml',
+          '.png': 'image/png'
+        };
+        res.writeHead(200, {
+          'Content-Type': mimeTypes[ext] || 'application/octet-stream',
+          'Cache-Control': 'public, max-age=86400'
+        });
+        fs.createReadStream(requestedPath).pipe(res);
+      } else {
+        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        res.end('Static asset not found.');
+      }
+      return;
+    }
+
     // 2. API: Get all circulars list (sorted newest to oldest)
     if (method === 'GET' && pathname === '/api/circulars') {
       const q = (parsedUrl.searchParams.get('q') || '').toLowerCase().trim();
