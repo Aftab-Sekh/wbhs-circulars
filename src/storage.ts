@@ -295,7 +295,9 @@ export class StorageService {
 
   /**
    * Checks if a circular has already been handled.
-   * Failed, missing, or 0-byte/invalid PDFs are NOT considered handled so sync retries them automatically.
+   * - Valid downloaded PDFs are handled.
+   * - Missing or corrupt/0-byte downloaded PDFs are NEVER considered handled (always retried).
+   * - Failed downloads are retried immediately if published in the last 30 days, or once every 7 days for older archives.
    */
   public isAlreadyHandled(id: string): boolean {
     if (this.isAlreadyDownloaded(id)) {
@@ -304,7 +306,20 @@ export class StorageService {
     const manifest = this.loadManifest();
     const entry = manifest.get(id);
     if (!entry) return false;
-    return entry.status === 'skipped';
+    if (entry.status === 'skipped') return true;
+    if (entry.status === 'failed') {
+      const circularAgeDays = entry.isoDate
+        ? (Date.now() - Date.parse(entry.isoDate)) / (1000 * 60 * 60 * 24)
+        : 9999;
+      if (circularAgeDays <= 30) {
+        return false; // Always retry recent circulars
+      }
+      const lastAttemptMs = entry.downloadTimestamp ? Date.parse(entry.downloadTimestamp) : 0;
+      const daysSinceAttempt = (Date.now() - lastAttemptMs) / (1000 * 60 * 60 * 24);
+      // Skip only if retried within the last 7 days
+      return daysSinceAttempt < 7;
+    }
+    return false;
   }
 
   /**

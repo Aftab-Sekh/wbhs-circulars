@@ -8,8 +8,8 @@ async function runBatchOcr(yearFilter?: string, maxItems: number = 30) {
   const storage = new StorageService();
   const ocrService = new OcrService(storage);
 
-  const manifest = Array.from(storage.loadManifest().values());
-  const extracted = storage.loadExtractedTexts();
+  const manifest = storage.getAllCircularsSorted();
+  const extracted = storage.loadExtractedTexts(true);
 
   console.log(`\n============================================================`);
   console.log(`[BatchOCR] Starting OCR processing for scanned circulars...`);
@@ -23,12 +23,14 @@ async function runBatchOcr(yearFilter?: string, maxItems: number = 30) {
     if (yearFilter && yr !== yearFilter) return false;
     if (!yearFilter && yr !== '2026' && yr !== '2025') return false;
 
-    // Check if it already has good extracted text (> 100 chars)
     const rec = extracted.get(item.id);
-    if (rec && rec.text && rec.text.trim().length > 100) {
-      return false; // already has good text
+    if (!rec || !rec.text || rec.needsOcr || item.needsOcr) {
+      return true;
     }
-    return true;
+    if (rec.text.includes('pending subsequent portal synchronization')) {
+      return true;
+    }
+    return rec.text.trim().length <= 100;
   });
 
   console.log(`[BatchOCR] Found ${candidates.length} candidate circulars to process (processing up to ${maxItems}).`);

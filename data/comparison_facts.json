@@ -38,7 +38,7 @@
     "isScanned": true,
     "needsOcr": false,
     "rawTextPreview": "= LS i = 30-10-2026 98-F(MED)WB Extension_of Deadline f.. 1 / 1 — 0% + | 0 O | Tr & Government of West Bengal Medical Cell, Finance Department 2° Floor, Khadya Bhavan, 11A, Mirza G",
-    "extractedAt": "2026-11-21T17:57:20.969Z"
+    "extractedAt": "2026-12-04T17:15:26.810Z"
   },
   {
     "id": "3e524701303dd3afa57091e89411f23b",
@@ -153,7 +153,7 @@
     "isScanned": true,
     "needsOcr": false,
     "rawTextPreview": "= 14-10-2026 97-F(MED)WB Inclusion of more AIMS... 1 / 2 - 0% + | O&O | TT HL LX @ i Government of West Bengal Medical Cell, Finance Department, 2nd Floor, Khadya Bhavan, 114, Mirz",
-    "extractedAt": "2026-11-21T17:57:20.983Z"
+    "extractedAt": "2026-12-04T17:15:29.944Z"
   },
   {
     "id": "87f4115bcefca0adc1528c43d723a028",
@@ -17136,5 +17136,40 @@
     "needsOcr": false,
     "rawTextPreview": "WEST BENGAL HEALTH SCHEME, 2008 Government of West Bengal Finance Department Medical Cell, Writersí Buildings Kolkata - 700 001 CONTENTS Sl. No.Order No.SubjectPage No.s 1.Notific",
     "extractedAt": "2026-11-21T17:57:22.314Z"
+  },
+  {
+    "id": "ae5ee652ab3503ce473c359ccde2c8b8",
+    "memoNo": "104- F(MED)WB",
+    "orderDate": "30-11-2026",
+    "displayDate": "30 November 2026",
+    "actionCategory": "General Circular",
+    "hcoDetails": [
+      {
+        "presentName": "All Empaneled WBHS Health Care Organisations (Statewide)",
+        "status": "Unchanged",
+        "categorySpecialty": "Statewide Empaneled HCOs",
+        "addressDistrict": "West Bengal"
+      }
+    ],
+    "medicalScope": {
+      "coveredTreatments": [
+        {
+          "name": "Extension of Enrolment Under the West Bengal Health Scheme U",
+          "type": "Other"
+        }
+      ],
+      "excludedTreatments": [],
+      "ratesAndCaps": [],
+      "deadlines": [],
+      "priorOrders": [],
+      "conditions": [
+        "Cashless Facility: Admissible for enrolled employees & pensioners at empaneled HCOs",
+        "Scope: Outpatient (OPD) consultation & medicine reimbursement admissible as per schedule"
+      ]
+    },
+    "isScanned": true,
+    "needsOcr": false,
+    "rawTextPreview": "= 30-11-2026_104-_F(MED)WB_Extension_of Enrolmen... 1 / 2 — 0% + | 0 O | Tr & LL @ i Government of West Bengal Medical Cell, Finance Department, 27 Floor, Khadya Bhavan, 114, Mirza",
+    "extractedAt": "2026-12-04T17:16:01.918Z"
   }
 ]

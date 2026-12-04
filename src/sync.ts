@@ -6,6 +6,7 @@ import { StorageService } from './storage.js';
 import { ScraperService } from './scraper.js';
 import { DownloaderService } from './downloader.js';
 import { PdfParserService } from './parser.js';
+import { OcrService } from './ocr.js';
 import { ComparisonExtractor } from './comparison.js';
 import { HealthDoctor } from './doctor.js';
 import { exportSite } from './export-site.js';
@@ -187,7 +188,7 @@ export class SyncEngine {
 
             if (parseResult.isScanned) {
               stats.scannedFlagged++;
-              console.log(`     [ALERT] Text empty/scanned (${parseResult.charCount} chars) -> Flagged as isScanned: true (needs OCR)`);
+              console.log(`     [ALERT] Text empty/scanned (${parseResult.charCount} chars) -> Running automatic OCR...`);
             } else {
               console.log(`     Text extracted: ${parseResult.charCount} characters across ${parseResult.pageCount} pages`);
             }
@@ -225,6 +226,21 @@ export class SyncEngine {
               charCount: parseResult.charCount
             };
             this.storage.setManifestEntry(manifestEntry);
+
+            // Auto-OCR newly downloaded scanned PDF so facts & search are immediately populated
+            if (parseResult.isScanned) {
+              const ocrService = new OcrService(this.storage);
+              try {
+                const ocrRes = await ocrService.performOcrOnPdf(manifestEntry, downloadResult.filePath);
+                if (ocrRes.success) {
+                  console.log(`     [OCR] Extracted ${ocrRes.charCount} characters and refreshed Comparison Facts.`);
+                }
+              } catch (ocrErr: any) {
+                console.warn(`     [OCR] Warning (can retry later via BatchOCR): ${ocrErr.message}`);
+              } finally {
+                await ocrService.close();
+              }
+            }
 
             // Apply polite rate limiting before next request
             await this.downloader.applyRateLimit(options.delayMs);
